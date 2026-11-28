@@ -8,6 +8,11 @@ What has been tried live, and what's still to try. Offline checks (`npm test`) a
 
 ## To test
 
+### Reddit in "Finish by hand" (built 2026-11-29)
+
+- **Web page:** after a text post, the dialog shows "Post this on Reddit too" under Substack; Copy text works and Open Reddit opens reddit.com. With a video, the saved file's line says "in Substack and Reddit".
+- **App:** the Reddit part has only Copy text and Open Reddit (should open Reddit's app); Substack's part is unchanged (no Open button). One Done closes both.
+
 ### Several X accounts (built 2026-11-29, [platforms.md](platforms.md))
 
 - **Edit post:** open a scheduled X post's Edit on the web page (the app's Edit changes only the text), change its account, save; it should go out from the new account, and its details should name it.

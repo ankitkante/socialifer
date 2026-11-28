@@ -176,8 +176,8 @@
   <button type="button" class="primary" id="bar-post" disabled>Post</button>
 </div>
 
-<!-- What's left to do by hand after posting (panel.js). Substack can't be posted to from the app (see AGENTS.md):
-     its part opens right after Post for text and images, once every platform has finished for videos. Platforms
+<!-- What's left to do by hand after posting (panel.js). Substack and Reddit can't be posted to from the app (see AGENTS.md):
+     their parts open right after Post for text and images, once every platform has finished for videos. Platforms
      add their own items (YouTube: make a private video public). It closes only with Done. -->
 <dialog class="substack" id="todo-dialog" aria-labelledby="todo-title">
   <strong id="todo-title">Finish by hand</strong>
@@ -189,6 +189,14 @@
     <div class="substack-actions">
       <a href="https://substack.com/" target="_blank" rel="noopener">Open Substack</a>
       <button type="button" class="copy" id="substack-copy">Copy text</button>
+    </div>
+  </section>
+  <section class="todo-part" id="reddit-part">
+    <b>Post this on Reddit too</b>
+    <p>The app can't post to Reddit, so add it there yourself.</p>
+    <div class="substack-actions">
+      <a href="https://www.reddit.com/" target="_blank" rel="noopener">Open Reddit</a>
+      <button type="button" class="copy" id="reddit-copy">Copy text</button>
     </div>
   </section>
   <div class="substack-actions">

@@ -139,8 +139,8 @@ function copyButton(label, value) {
 }
 
 // "Finish by hand": what's left to do by hand. text is passed in because a successful post clears the box.
-// substack: show the reminder to post on Substack (not on a retry, which is the same post).
-// files: the videos saved for it (null for a post without video); an empty list means saving them failed.
+// substack: show the reminders to post on Substack and Reddit (not on a retry, which is the same post).
+// files: the videos saved for them (null for a post without video); an empty list means saving them failed.
 // todos: platforms' own items, { name, text, label, url } (YouTube: make a private video public).
 // It closes only with Done: Escape is refused, and if the browser closes it anyway (Chrome does on a
 // second Escape), it opens again.
@@ -153,15 +153,16 @@ function showFinishByHand(text, { substack = true, files = null, todos = [] } = 
     el('p', { textContent: t.text }),
     el('a', { href: t.url, target: '_blank', rel: 'noopener', textContent: t.label }))));
   $('substack-part').hidden = !substack;
+  $('reddit-part').hidden = !substack;
   if (!substack) files = null;
-  $('substack-copy').replaceWith(Object.assign(copyButton('Copy text', text), { id: 'substack-copy', hidden: !text.trim() }));
+  for (const id of ['substack-copy', 'reddit-copy']) $(id).replaceWith(Object.assign(copyButton('Copy text', text), { id, hidden: !text.trim() }));
   const list = $('substack-files');
   list.hidden = !files;
   if (files) {
     const many = files.length > 1;
     list.replaceChildren(
       el('p', { textContent: files.length
-        ? `Upload ${many ? 'these videos' : 'this video'} in Substack. ${many ? 'They\'re' : 'It\'s'} deleted from here when you click Done:`
+        ? `Upload ${many ? 'these videos' : 'this video'} in Substack and Reddit. ${many ? 'They\'re' : 'It\'s'} deleted from here when you click Done:`
         : "Couldn't save a copy of the video for Substack (the terminal says why). Upload the one you added instead." }),
       ...files.map((path) => el('div', { className: 'substack-file' }, el('code', { textContent: path }), copyButton('Copy path', path))),
     );

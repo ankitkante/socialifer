@@ -1,7 +1,7 @@
-// "Finish by hand": what's left to do by hand after posting. Posting on Substack, which has no API (see AGENTS.md),
+// "Finish by hand": what's left to do by hand after posting. Posting on Substack and Reddit, which have no API (see AGENTS.md),
 // and platforms' own items from their results (YouTube: make a private video public in YouTube Studio).
 // The dialog opens right after Post (once the post is on the laptop, or saved here when the laptop isn't
-// around), before any results, so it covers Substack only. The finished post shows everything until Done.
+// around), before any results, so it covers Substack and Reddit only. The finished post shows everything until Done.
 import { useState } from 'react';
 import { Linking, Modal, Share, StyleSheet, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
@@ -17,46 +17,61 @@ const isVideo = (item) => item.type.startsWith('video/');
 export const todosOf = (post) => (post.todoDone ? [] : (post.results ?? []).filter((r) => r.ok && r.todo).map((r) => r.todo));
 export const needsFinishing = (post) => (post.results ?? []).some((r) => r.ok) && (!post.substackDone || todosOf(post).length > 0);
 
-// Share text (Android's share sheet: pick Substack's app and the text is already in it, decided 2026-11-19, so
-// text posts reach Substack too), Copy text, and Share for each photo. Videos aren't shared: Substack's app isn't offered for them in the
-// share sheet, so they're picked from the gallery inside Substack instead.
-function SubstackPart({ post }) {
+// Substack and Reddit have no API for this app (see AGENTS.md), so each gets a part with much the same buttons.
+const BY_HAND = [
+  // No Open: Share text already opens Substack's app with the text in it.
+  { name: 'Substack', share: true },
+  // Reddit's home, which Android opens in Reddit's app. Its user/me link (your own profile) opened only in the
+  // browser (tested 2026-11-29), so it isn't used. To post to your profile, open it in Reddit's app and use Create there.
+  // No Share buttons: shared text and photos open Reddit's plain Create, which posts only to communities, not
+  // your profile (tested 2026-11-29). Photos are added from the gallery inside Reddit's app instead.
+  { name: 'Reddit', url: 'https://www.reddit.com/', share: false },
+];
+
+// Share text (Android's share sheet: pick the platform's app and the text is already in it, decided 2026-11-19, so
+// text posts reach Substack too), Copy text, Share for each photo, and Open (Reddit only). Videos aren't shared: Substack's app
+// isn't offered for them in the share sheet, so they're picked from the gallery inside the platform's app instead.
+function ByHandPart({ post, name, url, share: canShare }) {
   // Shown in the part itself: a snackbar would sit behind the Finish by hand dialog.
   const [copied, setCopied] = useState(false);
   const media = post.mediaRemoved ? [] : post.media;
-  const photos = media.filter((item) => !isVideo(item));
-  const videos = post.media.filter(isVideo).length;
+  const photos = canShare ? media.filter((item) => !isVideo(item)) : [];
+  // Added from the gallery inside the platform's app: videos, and photos too without Share.
+  const fromGallery = post.media.filter((item) => !canShare || isVideo(item));
+  const s = fromGallery.length > 1 ? 's' : '';
+  const galleryWord = fromGallery.every(isVideo) ? `video${s}` : fromGallery.some(isVideo) ? 'photos and videos' : `photo${s}`;
   const copy = async () => {
     await Clipboard.setStringAsync(post.text);
-    log(`Post ${short(post.sendId)}: text copied for Substack`);
+    log(`Post ${short(post.sendId)}: text copied for ${name}`);
   };
   // The full text goes to Android as shared text, but Substack's app has opened empty for posts with several
-  // paragraphs (2026-11-20), so it's copied too: if Substack opens empty, paste it.
+  // paragraphs (2026-11-20), so it's copied too: if the app opens empty, paste it.
   const shareText = async () => {
     await Clipboard.setStringAsync(post.text);
     setCopied(true);
     await Share.share({ message: post.text });
-    log(`Post ${short(post.sendId)}: text shared (and copied) for Substack`);
+    log(`Post ${short(post.sendId)}: text shared (and copied) for ${name}`);
   };
   const share = async (item) => {
     if (!(await Sharing.isAvailableAsync())) return;
-    await Sharing.shareAsync(mediaFile(post, item).uri, { mimeType: item.type, dialogTitle: 'Share to Substack' });
+    await Sharing.shareAsync(mediaFile(post, item).uri, { mimeType: item.type, dialogTitle: `Share to ${name}` });
   };
   return (
     <View style={{ gap: 8 }}>
-      <Text style={styles.heading}>Post this on Substack too</Text>
+      <Text style={styles.heading}>Post this on {name} too</Text>
       <Text style={styles.note}>
-        Substack has no way for apps to post, so share the text to Substack's app, or copy it{photos.length ? ', and share the photos' : ''}.
-        {videos ? ` Add the video${videos > 1 ? 's' : ''} from your gallery inside Substack's app.` : ''}
+        {name} has no way for this app to post, so {canShare ? `copy the text, or share it to ${name}'s app` : 'copy the text'}{photos.length ? ', and share the photos' : ''}.
+        {fromGallery.length ? ` Add the ${galleryWord} from your gallery inside ${name}'s app.` : ''}
       </Text>
       <View style={styles.row}>
-        {post.text.trim() ? <Button kind="secondary" icon="share-variant" label="Share text" onPress={shareText} /> : null}
         {post.text.trim() ? <Button kind="secondary" icon="content-copy" label="Copy text" onPress={copy} /> : null}
+        {canShare && post.text.trim() ? <Button kind="secondary" icon="share-variant" label="Share text" onPress={shareText} /> : null}
         {photos.map((item, i) => (
           <Button key={item.file} kind="secondary" label={photos.length > 1 ? `Share photo ${i + 1}` : 'Share photo'} onPress={() => share(item)} />
         ))}
+        {url ? <Button kind="secondary" icon="open-in-new" label={`Open ${name}`} onPress={() => Linking.openURL(url)} /> : null}
       </View>
-      {copied ? <Text style={styles.note}>The text is copied too. If Substack opens empty, paste it there.</Text> : null}
+      {copied ? <Text style={styles.note}>The text is copied too. If {name} opens empty, paste it there.</Text> : null}
     </View>
   );
 }
@@ -78,7 +93,7 @@ export function FinishByHand({ post, note, onDone }) {
         </View>
       ))}
       {note ? <Text style={styles.note}>{note}</Text> : null}
-      {post.substackDone ? null : <SubstackPart post={post} />}
+      {post.substackDone ? null : BY_HAND.map((p) => <ByHandPart key={p.name} post={post} {...p} />)}
       <Button label="Done" onPress={done} />
     </View>
   );
