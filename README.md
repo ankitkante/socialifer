@@ -126,6 +126,8 @@ Meta doesn't accept file uploads for Threads or Instagram. Instead, it downloads
 1. Install [cloudflared](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/) and run `npm run tunnel` in its own terminal. It starts the tunnel and saves the `https://….trycloudflare.com` address to `TUNNEL_URL` in `.env`.
 2. Restart the server so it uses the address. Keep the tunnel's terminal open; Ctrl+C stops it.
 
+**Or, in one step:** with the server stopped, run `npm run start-all`. It starts the tunnel, saves the address, then starts the server in the same terminal. Ctrl+C stops both.
+
 Only uploaded files are reachable through the tunnel. The page and the posting API reject any request that arrives through it. A quick tunnel's address changes each time you start it; `npm run tunnel` updates `.env` each time, so only the restart is left to you. Text-only Threads posts work without a tunnel.
 
 ## YouTube

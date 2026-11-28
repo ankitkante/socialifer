@@ -14,6 +14,7 @@ npm run dev   # same, restarting on file changes
 npm test      # node --test; offline, no credentials needed
 npm run youtube-auth   # one-time Google sign-in; writes YOUTUBE_REFRESH_TOKEN into .env
 npm run tunnel         # cloudflared quick tunnel; writes its new address to TUNNEL_URL in .env (restart the server after)
+npm run start-all      # the tunnel, then the server once TUNNEL_URL is saved; Ctrl+C stops both
 npm run website        # previews socialifer.com (website/) at http://localhost:4000, as Cloudflare Pages serves it
 npm run sp-mobile-app  # Expo's dev server for the phone app in mobile/ (open it in Expo Go)
 npm run sp-mobile-apk  # builds an installable APK of the phone app on Expo's servers (EAS; needs an Expo login)
@@ -38,7 +39,7 @@ Requires Node 22.9+ (`--env-file-if-exists`, `fs.openAsBlob`, global `fetch`/`Fo
 | `public/fields.js` | **Shared by browser and phone app**: `FIELDS` (each platform's extra fields). Plain data |
 | `public/slides.js`, `slides.js` | Text carousels for Instagram: the shared styles and backgrounds; the server draws the JPEGs with `@napi-rs/canvas`. See [docs/platforms.md](docs/platforms.md) |
 | `platforms/*.js` | One module per platform; `index.js` lists them in display order; `http.js` has `request()`, `poll()`, `env()` |
-| `scripts/` | `youtube-auth.js` (OAuth), `tunnel.js` (saves `TUNNEL_URL`), `website.js` (local preview of `website/`) |
+| `scripts/` | `youtube-auth.js` (OAuth), `tunnel.js` (saves `TUNNEL_URL`), `start-all.js` (tunnel, then server), `website.js` (local preview of `website/`) |
 | `brand/` | Logo, icons, favicons, colours, fonts and voice (its README). Keep every copy of the mark in step |
 | `website/` | socialifer.com, deployed from `main`; see [docs/website.md](docs/website.md). The privacy policy must match what the app does |
 | `test/` | `node:test` suites |
