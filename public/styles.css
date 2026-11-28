@@ -405,6 +405,10 @@ dialog.substack .copy { border: 1px solid var(--border-strong); border-radius: 6
 .messages li { font-size: 13px; border-radius: 8px; padding: 8px 10px; }
 .messages .problem { color: var(--err); background: var(--err-soft); }
 .messages .note { color: var(--accent); background: var(--accent-soft); }
+/* A platform with its own text, under its box: amber like the other warnings, so it isn't missed. */
+.own-text { grid-column: 1 / -1; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; font-size: 13px; color: var(--text); background: var(--warn-soft); border: 1px solid var(--warn); border-radius: 10px; padding: 10px; }
+.own-text[hidden] { display: none; }
+.own-text .link { font-weight: 600; }
 
 .fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 @media (max-width: 560px) { .fields { grid-template-columns: 1fr; } }

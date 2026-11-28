@@ -67,6 +67,15 @@ export function effectiveText(text, options = {}, platformId) {
   return text;
 }
 
+// A platform whose box was edited keeps its own text when the main post changes, which is easy to miss (it
+// happened with Instagram's caption, 2026-11-24), so it's pointed out while the two differ. Null when they match.
+export function ownTextNote(platform, text, options = {}) {
+  if (typeof options.text !== 'string') return null;
+  const { text: _own, ...rest } = options;
+  if (options.text.trim() === effectiveText(text, rest, platform.id).trim()) return null;
+  return `${platform.name}'s text is different from your main post.`;
+}
+
 // For platforms that need a title (YouTube): the typed title, else the main post's first non-empty line.
 export function resolveTitle(text, title) {
   return title?.trim() || text.split('\n').map((line) => line.trim()).find(Boolean) || '';

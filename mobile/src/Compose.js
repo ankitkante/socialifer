@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { BackHandler, Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
-import { problemsFor, adjustmentsFor, formatDuration, platformLabel, postKind } from '../../public/rules.js';
+import { problemsFor, adjustmentsFor, ownTextNote, formatDuration, platformLabel, postKind } from '../../public/rules.js';
 import { addMedia, canDeleteState, copyPost, deleteByHand, deletePost, loadSettings, mediaFile, newId, removeMedia, savePost, saveSettings } from './store';
 import Finished from './Finished';
 import { optionsFor, withDefaults } from './options';
@@ -55,10 +55,12 @@ export default function Compose({ initial, platforms, settings, schedule, connec
   const media = metaOf(post.media);
   const checks = useMemo(() => targets.map((p) => {
     const own = optionsFor(post, p.id);
+    const stale = ownTextNote(p, post.text, own);
     return {
       p,
       problems: isEmpty ? [] : problemsFor(p, post.text, media, own),
-      notes: adjustmentsFor(p, media, own, post.text),
+      notes: [...(stale ? [stale] : []), ...adjustmentsFor(p, media, own, post.text)],
+      stale,
     };
   }), [post, platforms]);
   const issues = checks.reduce((n, c) => n + c.problems.length, 0);

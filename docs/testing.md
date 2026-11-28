@@ -8,6 +8,12 @@ What has been tried live, and what's still to try. Offline checks (`npm test`) a
 
 ## To test
 
+### A platform's own text differs from the main post (built 2026-11-29)
+
+- **Web page:** on Review, edit Instagram's box: an amber box under it says "Instagram's text is different from your main post." with "Use the main post's text again"; the tab badge shows an "i" and the checklist before Post a Note. The link brings the main post's text back and the box goes away. Typing the same text as the main post also hides it.
+- **App:** the same amber box under the text box when the card is open, and on the card while it's closed.
+- **Other platforms:** the same for X, YouTube and the rest, with their names.
+
 ### Reddit in "Finish by hand" (built 2026-11-29)
 
 - **Web page:** after a text post, the dialog shows "Post this on Reddit too" under Substack; Copy text works and Open Reddit opens reddit.com. With a video, the saved file's line says "in Substack and Reddit".

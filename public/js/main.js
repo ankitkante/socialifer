@@ -1,6 +1,6 @@
 // Socialifer's page: the platform picker, per-platform tabs (fields, errors, previews), and wiring.
 import { $, el, logo, truncate, BRAND_COLORS } from './dom.js';
-import { countFor, problemsFor, platformLabel, adjustmentsFor, resolveTitle, effectiveText, splitThread, postKind, textSlides } from '/rules.js';
+import { countFor, problemsFor, platformLabel, adjustmentsFor, resolveTitle, effectiveText, ownTextNote, splitThread, postKind, textSlides } from '/rules.js';
 import { state, hooks, activeTargets, saveSelected, write, KEYS } from './state.js';
 import { FIELDS, fieldsOf, loadSettings, platformOptions, mirrored, fieldUploading, renderField } from './fields.js';
 import { addFiles, mediaMeta, uploadsBusy, uploadsFailed, isVideoFile } from './uploads.js';
@@ -131,11 +131,17 @@ function renderSections(targets) {
 
     const textField = el('label', { className: 'field wide' }, spec?.textLabel ?? 'Text', box, el('span', { className: 'field-error', hidden: true }));
     textField.dataset.key = 'text';
+    // Under the box while its text differs from the main post (updateSection fills it in). Outside the label, so
+    // its button doesn't focus the box.
+    const ownText = el('div', { className: 'own-text', hidden: true },
+      el('span'), el('button', { type: 'button', className: 'link', textContent: "Use the main post's text again" }));
+    ownText.querySelector('button').addEventListener('click', () => reset.click());
     const before = spec?.main.filter((f) => f.beforeText) ?? [];
     const fieldsCol = el('div', { className: 'section-fields' },
       el('ul', { className: 'messages' }),
       ...(before.length ? [el('div', { className: 'fields' }, ...before.map((f) => renderField(p.id, f)))] : []),
       textField,
+      ownText,
     );
     // The platform's Subtitles field (subtitles.js fills it in when a video has subtitles).
     const subtitleSlot = el('div', { className: 'subtitle-choice' });
@@ -209,9 +215,15 @@ function updateSection(p, { text, own, options, media, problems, notes }) {
     error.hidden = false;
     error.textContent = error.textContent ? `${error.textContent} ${message}.` : `${message}.`;
   }
+  // The own-text note goes under the text box, in an amber box, not with the other notes: "↺ Use main post" in
+  // the tab's head is easy to miss.
+  const stale = ownTextNote(p, textEl.value, options[p.id]);
+  const ownText = section.querySelector('.own-text');
+  ownText.hidden = !stale;
+  ownText.querySelector('span').textContent = stale ?? '';
   section.querySelector('.messages').replaceChildren(
     ...general.map((m) => el('li', { className: 'problem', textContent: m })),
-    ...notes.map((m) => el('li', { className: 'note', textContent: m })),
+    ...notes.filter((m) => m !== stale).map((m) => el('li', { className: 'note', textContent: m })),
   );
 
   const slot = section.querySelector('.preview-slot');
@@ -284,7 +296,9 @@ function update() {
     // An empty composer can't be posted anyway, so don't greet the user with warnings.
     const started = Boolean(text || media.length || options[p.id]?.text?.trim() || options[p.id]?.title?.trim());
     const problems = started ? problemsFor(p, text, media, options[p.id]) : [];
-    const notes = adjustmentsFor(p, media, options[p.id], text);
+    // The own-text note comes first, so the checklist before Post shows it.
+    const stale = ownTextNote(p, textEl.value, options[p.id]);
+    const notes = [...(stale ? [stale] : []), ...adjustmentsFor(p, media, options[p.id], text)];
     const entry = { p, started, problems, notes, summary: summaryFor(p, text, options, media), subtitles: subtitles.get(p.id) };
     readiness.push(entry);
     updateSection(p, { text, own, options, media, problems, notes });

@@ -58,7 +58,9 @@ export default function PlatformCard({ p, post, check, editable, onOption, onTex
         <Text style={styles.toggle}>{open ? 'Close' : 'Settings ›'}</Text>
       </Pressable>
       {check.problems.map((m) => <Text key={m} style={styles.problem}>• {m}</Text>)}
-      {check.notes.map((m) => <Text key={m} style={styles.note}>• {m}</Text>)}
+      {/* Opened, the own-text note moves down beside the text box it's about. */}
+      {check.notes.filter((m) => m !== check.stale).map((m) => <Text key={m} style={styles.note}>• {m}</Text>)}
+      {check.stale && !open ? <StaleNote text={check.stale} onUse={editable ? () => onText(p.id, null) : null} /> : null}
 
       {open ? (
         <View style={styles.body}>
@@ -74,8 +76,8 @@ export default function PlatformCard({ p, post, check, editable, onOption, onTex
             onChangeText={(value) => onText(p.id, value)}
             textAlignVertical="top"
           />
-          {edited
-            ? <Pressable onPress={() => onText(p.id, null)} disabled={!editable}><Text style={styles.link}>Use the main post's text again</Text></Pressable>
+          {check.stale ? <StaleNote text={check.stale} onUse={editable ? () => onText(p.id, null) : null} />
+            : edited ? null
             : <Text style={styles.hint}>Follows the main post until you edit it here.</Text>}
           {main.filter((f) => !f.beforeText).map(field)}
           {extra.length ? (
@@ -86,6 +88,17 @@ export default function PlatformCard({ p, post, check, editable, onOption, onTex
           <Preview p={p} post={post} drawSlides={drawSlides} />
         </View>
       ) : null}
+    </View>
+  );
+}
+
+// A platform whose own text differs from the main post: an amber box like the other warnings (When.js), so it
+// isn't missed among the plum, with the link that brings the main post's text back.
+function StaleNote({ text, onUse }) {
+  return (
+    <View style={styles.stale}>
+      <Text style={{ color: colors.text }}>{text}</Text>
+      {onUse ? <Pressable onPress={onUse}><Text style={styles.staleLink}>Use the main post's text again</Text></Pressable> : null}
     </View>
   );
 }
@@ -269,6 +282,8 @@ const styles = StyleSheet.create({
   placeholder: { fontSize: 15, color: colors.placeholder },
   hint: { fontSize: 12, color: colors.muted },
   link: { color: colors.accent },
+  stale: { backgroundColor: '#fff4e5', borderWidth: 1, borderColor: '#e3b878', borderRadius: 10, padding: 10, gap: 6 },
+  staleLink: { fontWeight: '600', color: colors.accent },
   remove: { color: colors.danger },
   checkRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   checkLabel: { flex: 1, color: colors.text },

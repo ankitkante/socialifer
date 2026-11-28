@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { countFor, problemsFor, platformLabel, splitSlides, textSlides, burnLanguage, burnTarget, parseSrt, formatSrt, isSubtitleLanguage, SUBTITLE_LANGUAGES } from '../public/rules.js';
+import { countFor, problemsFor, platformLabel, splitSlides, textSlides, burnLanguage, burnTarget, parseSrt, formatSrt, isSubtitleLanguage, SUBTITLE_LANGUAGES, ownTextNote } from '../public/rules.js';
 import x from '../platforms/x.js';
 import mastodon from '../platforms/mastodon.js';
 import instagram from '../platforms/instagram.js';
@@ -273,4 +273,16 @@ test('subtitles support Hindi and English only', () => {
   assert.deepEqual(SUBTITLE_LANGUAGES.map(([code]) => code), ['hi', 'en']);
   assert.ok(isSubtitleLanguage('hi') && isSubtitleLanguage('en'));
   for (const code of ['fr', 'pa', 'HI', '', '--fresh', undefined]) assert.equal(isSubtitleLanguage(code), false, String(code));
+});
+
+test('ownTextNote: a platform whose own text differs from the main post is pointed out', () => {
+  const ig = { id: 'instagram', name: 'Instagram' };
+  assert.equal(ownTextNote(ig, 'Hello', { text: 'Hi Instagram' }), "Instagram's text is different from your main post.");
+  // No own text, or own text that matches the main post: nothing to say.
+  assert.equal(ownTextNote(ig, 'Hello', {}), null);
+  assert.equal(ownTextNote(ig, 'Hello world', { text: 'Hello world ' }), null);
+  // YouTube without a title: its description is the main post after the first line.
+  const yt = { id: 'youtube', name: 'YouTube' };
+  assert.equal(ownTextNote(yt, 'Title\nBody', { text: 'Body' }), null);
+  assert.match(ownTextNote(yt, 'Title\nNew body', { text: 'Body' }), /^YouTube's text is different/);
 });
