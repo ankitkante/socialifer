@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { BackHandler, Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
-import { problemsFor, adjustmentsFor, formatDuration, postKind } from '../../public/rules.js';
+import { problemsFor, adjustmentsFor, formatDuration, platformLabel, postKind } from '../../public/rules.js';
 import { addMedia, canDeleteState, copyPost, deleteByHand, deletePost, loadSettings, mediaFile, newId, removeMedia, savePost, saveSettings } from './store';
 import Finished from './Finished';
 import { optionsFor, withDefaults } from './options';
@@ -78,7 +78,7 @@ export default function Compose({ initial, platforms, settings, schedule, connec
   // Red for an error (something to fix), grey for a plain next step (decided 2026-11-19).
   const isError = (text) => Boolean(text) && !['Select at least one platform', 'Write something, or add a photo or video', 'Choose a day and a time'].includes(text);
   const review = step === 'review' || !editable;
-  const postNow = targets.length > 1 ? `Post to ${targets.length} platforms` : targets.length ? `Post to ${targets[0].name}` : 'Post';
+  const postNow = targets.length > 1 ? `Post to ${targets.length} platforms` : targets.length ? `Post to ${platformLabel(targets[0], post.options?.[targets[0].id])}` : 'Post';
 
   const toggle = (id) => {
     const next = post.platforms.includes(id) ? post.platforms.filter((x) => x !== id) : [...post.platforms, id];

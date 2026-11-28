@@ -1,7 +1,8 @@
 import crypto from 'node:crypto';
+import { readFile, writeFile, mkdir } from 'node:fs/promises';
 import { request, poll, env, hasEnv, UPLOAD_TIMEOUT, ApiError } from './http.js';
 import { isVideo, splitThread } from '../public/rules.js';
-import { step } from '../log.js';
+import { log, step } from '../log.js';
 
 const ENV = ['X_API_KEY', 'X_API_SECRET', 'X_ACCESS_TOKEN', 'X_ACCESS_SECRET'];
 const TWEETS = 'https://api.x.com/2/tweets';
@@ -12,15 +13,81 @@ const CHUNK_BYTES = 4 * 1024 * 1024;
 // RFC 3986 percent-encoding, as OAuth 1.0a requires.
 const enc = (s) => encodeURIComponent(s).replace(/[!'()*]/g, (c) => '%' + c.charCodeAt(0).toString(16).toUpperCase());
 
-export function oauthHeader(method, url) {
+// Several X accounts can post through the one X app (one API key, one credit balance): account 1 uses
+// X_ACCESS_TOKEN/X_ACCESS_SECRET, and account n uses X_ACCESS_TOKEN_n/X_ACCESS_SECRET_n (npm run x-auth adds them).
+export function accounts() {
+  const ids = Object.keys(process.env).map((k) => k.match(/^X_ACCESS_TOKEN_(\d+)$/)?.[1]).filter(Boolean);
+  return ['1', ...ids.filter((n) => n !== '1').sort((a, b) => a - b)]
+    .map((id) => {
+      const suffix = id === '1' ? '' : `_${id}`;
+      return { id, token: env(`X_ACCESS_TOKEN${suffix}`), secret: env(`X_ACCESS_SECRET${suffix}`) };
+    })
+    .filter((a) => a.token && a.secret);
+}
+
+function accountFor(id = '1') {
+  const account = accounts().find((a) => a.id === String(id));
+  if (!account) throw new ApiError(`X account ${id} isn't set up in .env any more. Pick another account under X's settings`);
+  return account;
+}
+
+// Each account's @handle and profile picture, looked up once and kept in accounts/x.json. A user lookup is a
+// paid read (about $0.01), so it's made only for a token not seen before. Keyed by a hash, never the token itself.
+const PROFILES_DIR = new URL('../accounts/', import.meta.url);
+const PROFILES_FILE = new URL('x.json', PROFILES_DIR);
+const ME = 'https://api.x.com/2/users/me?user.fields=profile_image_url';
+const tokenKey = (token) => crypto.createHash('sha256').update(token).digest('hex').slice(0, 16);
+let profiles = {};
+
+async function lookUpProfile(account) {
+  const { data } = await request(ME, { headers: () => ({ Authorization: oauthHeader('GET', ME, account) }), retries: 2 });
+  const user = data?.data ?? {};
+  let picture = null;
+  // "_normal" is 48 px; "_bigger" (73 px) stays sharp on high-density screens. Saved as a data URL, so the
+  // page and the phone show it without reaching X themselves.
+  const imageUrl = user.profile_image_url?.replace('_normal.', '_bigger.');
+  if (imageUrl?.startsWith('https://')) {
+    try {
+      const res = await fetch(imageUrl, { signal: AbortSignal.timeout(30_000) });
+      const type = res.headers.get('content-type') ?? '';
+      if (res.ok && type.startsWith('image/')) picture = `data:${type};base64,${Buffer.from(await res.arrayBuffer()).toString('base64')}`;
+    } catch {}
+  }
+  return { handle: user.username ?? null, picture };
+}
+
+// Called at startup. Accounts that fail are tried again on the next start; the dropdown shows "Account n" meanwhile.
+async function loadProfiles() {
+  try {
+    profiles = JSON.parse(await readFile(PROFILES_FILE, 'utf8'));
+  } catch {}
+  if (!hasEnv('X_API_KEY', 'X_API_SECRET')) return;
+  const missing = accounts().filter((a) => !profiles[tokenKey(a.token)]?.handle);
+  if (accounts().length < 2 || !missing.length) return;
+  for (const account of missing) {
+    try {
+      profiles[tokenKey(account.token)] = await lookUpProfile(account);
+      log.info(`X account ${account.id} is @${profiles[tokenKey(account.token)].handle}`);
+    } catch (err) {
+      log.warn(`Couldn't look up X account ${account.id}'s name and picture: ${err.message}`);
+    }
+  }
+  await mkdir(PROFILES_DIR, { recursive: true });
+  await writeFile(PROFILES_FILE, JSON.stringify(profiles, null, 2));
+}
+
+// token and secret: the access token pair of the account posting (account 1 when left out). token '' leaves
+// oauth_token out, and extra adds oauth_* parameters, for the sign-in steps in scripts/x-auth.js.
+export function oauthHeader(method, url, { token = env('X_ACCESS_TOKEN'), secret = env('X_ACCESS_SECRET'), extra = {} } = {}) {
   const { origin, pathname, searchParams } = new URL(url);
   const oauth = {
     oauth_consumer_key: env('X_API_KEY'),
     oauth_nonce: crypto.randomBytes(16).toString('hex'),
     oauth_signature_method: 'HMAC-SHA1',
     oauth_timestamp: Math.floor(Date.now() / 1000).toString(),
-    oauth_token: env('X_ACCESS_TOKEN'),
+    ...(token && { oauth_token: token }),
     oauth_version: '1.0',
+    ...extra,
   };
   // Query parameters are signed; JSON and multipart bodies are not.
   const paramString = [...Object.entries(oauth), ...searchParams]
@@ -28,18 +95,18 @@ export function oauthHeader(method, url) {
     .sort()
     .join('&');
   const baseString = [method, enc(origin + pathname), enc(paramString)].join('&');
-  const signingKey = `${enc(env('X_API_SECRET'))}&${enc(env('X_ACCESS_SECRET'))}`;
+  const signingKey = `${enc(env('X_API_SECRET'))}&${enc(secret)}`;
   oauth.oauth_signature = crypto.createHmac('sha1', signingKey).update(baseString).digest('base64');
   return 'OAuth ' + Object.entries(oauth).map(([k, v]) => `${enc(k)}="${enc(v)}"`).join(', ');
 }
 
-async function api(method, url, { json, form, timeout, retries = 0 } = {}) {
+async function api(account, method, url, { json, form, timeout, retries = 0 } = {}) {
   const contentType = json ? { 'Content-Type': 'application/json' } : {};
   try {
     const { data } = await request(url, {
       method,
       // Signed afresh on every attempt: X rejects a reused OAuth nonce.
-      headers: () => ({ Authorization: oauthHeader(method, url), ...contentType }),
+      headers: () => ({ Authorization: oauthHeader(method, url, account), ...contentType }),
       body: json ? JSON.stringify(json) : form,
       timeout,
       retries,
@@ -54,10 +121,10 @@ async function api(method, url, { json, form, timeout, retries = 0 } = {}) {
   }
 }
 
-async function upload(m) {
+async function upload(account, m) {
   const category = m.type === 'image/gif' ? 'tweet_gif' : isVideo(m) ? 'tweet_video' : 'tweet_image';
   step(`Starting the upload of ${m.name}`);
-  const { data: init } = await api('POST', `${UPLOAD}/initialize`, {
+  const { data: init } = await api(account, 'POST', `${UPLOAD}/initialize`, {
     json: { media_type: m.type, total_bytes: m.size, media_category: category },
   });
   const id = init.id;
@@ -71,15 +138,15 @@ async function upload(m) {
     const form = new FormData();
     form.append('segment_index', String(index));
     form.append('media', blob.slice(offset, offset + CHUNK_BYTES), m.name);
-    await api('POST', `${UPLOAD}/${id}/append`, { form, timeout: UPLOAD_TIMEOUT, retries: 3 });
+    await api(account, 'POST', `${UPLOAD}/${id}/append`, { form, timeout: UPLOAD_TIMEOUT, retries: 3 });
   }
 
   step(`Waiting for X to process ${m.name}`);
-  let info = (await api('POST', `${UPLOAD}/${id}/finalize`)).data?.processing_info;
+  let info = (await api(account, 'POST', `${UPLOAD}/${id}/finalize`)).data?.processing_info;
   await poll(async () => {
     if (!info || info.state === 'succeeded') return true;
     if (info.state === 'failed') throw new ApiError(`X could not process ${m.name}: ${info.error?.message || 'unknown error'}`);
-    info = (await api('GET', `${UPLOAD}?command=STATUS&media_id=${id}`, { retries: 2 })).data?.processing_info;
+    info = (await api(account, 'GET', `${UPLOAD}?command=STATUS&media_id=${id}`, { retries: 2 })).data?.processing_info;
   }, { what: `X to process ${m.name}` });
   return id;
 }
@@ -87,8 +154,8 @@ async function upload(m) {
 const LIMIT = Number(process.env.X_CHAR_LIMIT) || 280;
 
 // Alt text is set on the uploaded media before it's attached to a post.
-async function setAltText(mediaId, text) {
-  await api('POST', METADATA, {
+async function setAltText(account, mediaId, text) {
+  await api(account, 'POST', METADATA, {
     json: { id: mediaId, metadata: { alt_text: { text } } },
   });
 }
@@ -108,17 +175,25 @@ export default {
   },
   envVars: ENV,
   isConfigured: () => hasEnv(...ENV),
-  // options: { thread, altText, madeWithAi }
+  // Each account's @handle and picture, cached (see loadProfiles); only shown when there's more than one.
+  accounts: () => accounts().map(({ id, token }) => {
+    const { handle = null, picture = null } = profiles[tokenKey(token)] ?? {};
+    return { id, label: handle ? `@${handle}` : `Account ${id}`, picture };
+  }),
+  loadProfiles,
+  // options: { account, thread, altText, madeWithAi }
   async post(text, media, options = {}) {
     const o = options;
+    // With one account set up, a remembered choice of another (since removed from .env) doesn't matter.
+    const account = accounts().length > 1 ? accountFor(o.account) : accountFor('1');
     const warnings = [];
     const mediaIds = [];
     for (const m of media) {
-      const id = await upload(m);
+      const id = await upload(account, m);
       mediaIds.push(id);
       if (o.altText?.trim() && !isVideo(m)) {
         try {
-          await setAltText(id, o.altText.trim());
+          await setAltText(account, id, o.altText.trim());
         } catch (err) {
           warnings.push(`Alt text wasn't added to ${m.name} (${err.message}).`);
         }
@@ -129,7 +204,7 @@ export default {
 
     // Media and labels go on the first post; the rest of a thread are replies to it.
     step(parts.length > 1 ? `Publishing the thread (1 of ${parts.length})` : 'Publishing the post');
-    const { data: first } = await api('POST', TWEETS, {
+    const { data: first } = await api(account, 'POST', TWEETS, {
       json: {
         ...(parts[0] && { text: parts[0] }),
         ...(mediaIds.length && { media: { media_ids: mediaIds } }),
@@ -141,7 +216,7 @@ export default {
     for (const [i, part] of parts.slice(1).entries()) {
       step(`Publishing the thread (${i + 2} of ${parts.length})`);
       try {
-        const { data } = await api('POST', TWEETS, {
+        const { data } = await api(account, 'POST', TWEETS, {
           json: { text: part, reply: { in_reply_to_tweet_id: previous } },
         });
         previous = data.id;

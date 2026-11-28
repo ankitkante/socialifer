@@ -68,6 +68,10 @@ export const FIELDS = {
   x: {
     textLabel: 'Post',
     main: [
+      // Which X account the post goes to. Shown only when .env has several (the choices come from the laptop).
+      // `platform` is only known on screens that draw the field; elsewhere the value is kept and sent.
+      { key: 'account', type: 'account', label: 'Account', sticky: true, initial: '1',
+        when: ({ platform }) => !platform || (platform.accounts?.length ?? 0) > 1 },
       { key: 'thread', type: 'check', label: 'Split long posts into a numbered thread', sticky: true, initial: true },
       { key: 'altText', type: 'text', label: 'Alt text (images)', placeholder: 'Describe the image', when: hasImage },
       { key: 'madeWithAi', type: 'check', label: 'Label as made with AI' },

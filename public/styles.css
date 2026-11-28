@@ -427,6 +427,29 @@ dialog.substack .copy { border: 1px solid var(--border-strong); border-radius: 6
 .image-field img { width: 64px; height: 40px; object-fit: cover; border-radius: 4px; background: var(--thumb-bg); }
 /* Instagram's slide pickers for a text-only post: style cards and background swatches. */
 .field .picked { color: var(--text); font-weight: 600; }
+
+/* X's Account dropdown: picture and @handle, as in the Several X accounts mockup. */
+.account-picker { position: relative; }
+.account-picker .avatar { flex: none; width: 24px; height: 24px; border-radius: 50%; object-fit: cover; background: var(--thumb-bg); }
+.account-button {
+  display: flex; align-items: center; gap: 10px; width: 100%; min-height: 42px; padding: 7px 11px; text-align: left;
+  font: inherit; font-size: 15px; color: var(--text); background: var(--sunken);
+  border: 1px solid var(--border-strong); border-radius: 8px; cursor: pointer;
+}
+.account-button:focus-visible, .account-option:focus-visible { outline: 2px solid var(--accent); outline-offset: -1px; }
+.account-button .caret { margin-left: auto; color: var(--muted); }
+.account-list {
+  position: absolute; z-index: 5; top: calc(100% + 4px); left: 0; right: 0; padding: 4px 0;
+  background: var(--surface); border: 1px solid var(--border-strong); border-radius: 8px;
+  box-shadow: 0 6px 18px rgb(0 0 0 / 0.14);
+}
+.account-option {
+  display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 8px 12px; text-align: left;
+  font: inherit; font-size: 15px; color: var(--text); background: none; border: none; cursor: pointer;
+}
+.account-option .avatar { width: 28px; height: 28px; }
+.account-option:hover { background: var(--sunken); }
+.account-option[aria-selected="true"] { background: var(--accent-soft); font-weight: 600; }
 .slide-styles { display: flex; flex-wrap: wrap; gap: 12px; }
 .slide-style {
   display: flex; flex-direction: column; gap: 8px; width: 132px; padding: 7px; border-radius: 10px; cursor: pointer;

@@ -55,7 +55,7 @@ export function platformOptions({ forSend = false } = {}) {
     const own = { ...(state.settings[p.id] ?? {}) };
     for (const f of fieldsOf(p.id)) {
       // Fields hidden for what's attached (e.g. a Reel cover with no video) aren't sent or checked.
-      if (f.when && !f.when({ media, values: own })) { delete own[f.key]; continue; }
+      if (f.when && !f.when({ media, values: own, platform: p })) { delete own[f.key]; continue; }
       if (f.type === 'image') own[f.key] = own[f.key]?.id ? (forSend ? own[f.key].id : own[f.key]) : undefined;
     }
     // Only platforms whose box was edited get their own text; the rest follow the main post.
@@ -118,6 +118,51 @@ function styleThumb(styleId, backgroundId) {
   return thumb;
 }
 
+// The Account dropdown (X with several accounts): each account's picture and @handle. A list of buttons
+// instead of a <select>, since options can't hold pictures. onPick(id) runs when one is chosen.
+export function accountPicker(platform, value, onPick) {
+  const accounts = platform?.accounts ?? [];
+  const face = (a) => (a?.picture ? el('img', { className: 'avatar', src: a.picture, alt: '' }) : el('span', { className: 'avatar', ariaHidden: 'true' }));
+  const button = el('button', { type: 'button', className: 'account-button', ariaHasPopup: 'listbox', ariaExpanded: 'false' });
+  const list = el('div', { className: 'account-list', role: 'listbox', hidden: true });
+  const wrap = el('div', { className: 'account-picker' }, button, list);
+  let current = accounts.find((a) => a.id === String(value)) ?? accounts[0];
+
+  const outside = (event) => { if (!wrap.contains(event.target)) close(); };
+  const close = () => {
+    list.hidden = true;
+    button.setAttribute('aria-expanded', 'false');
+    document.removeEventListener('pointerdown', outside);
+  };
+  const draw = () => {
+    button.replaceChildren(face(current), el('span', { textContent: current?.label ?? '' }), el('span', { className: 'caret', textContent: '▾', ariaHidden: 'true' }));
+    list.replaceChildren(...accounts.map((a) => {
+      const option = el('button', { type: 'button', className: 'account-option', role: 'option' }, face(a), el('span', { textContent: a.label }));
+      option.setAttribute('aria-selected', String(a === current));
+      option.addEventListener('click', () => {
+        current = a;
+        close();
+        draw();
+        button.focus();
+        onPick(a.id);
+      });
+      return option;
+    }));
+  };
+  button.addEventListener('click', () => {
+    if (!list.hidden) return close();
+    list.hidden = false;
+    button.setAttribute('aria-expanded', 'true');
+    document.addEventListener('pointerdown', outside);
+    list.querySelector('[aria-selected="true"]')?.focus();
+  });
+  wrap.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && !list.hidden) { event.stopPropagation(); close(); button.focus(); }
+  });
+  draw();
+  return wrap;
+}
+
 // One control. Every field gets a hidden error line under it, filled in by main.js's checks.
 export function renderField(id, f) {
   const values = state.settings[id];
@@ -145,6 +190,9 @@ export function renderField(id, f) {
         button.addEventListener('click', () => { state.sectionsKey = ''; set(value); });
         return button;
       })));
+  } else if (f.type === 'account') {
+    const platform = state.platforms.find((p) => p.id === id);
+    control = el('div', { className: 'field' }, el('span', { textContent: f.label }), accountPicker(platform, values[f.key], set));
   } else if (f.type === 'check') {
     const box = el('input', { type: 'checkbox', checked: Boolean(values[f.key]) });
     box.addEventListener('change', () => set(box.checked));

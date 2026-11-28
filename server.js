@@ -341,6 +341,8 @@ server.listen(PORT, HOST, async () => {
   console.log(tool ? `Generate subtitles: using transcribe in ${tool.dir}`
     : problem ? `Generate subtitles is off: ${problem}`
       : 'Generate subtitles is off: TRANSCRIBE_DIR isn\'t set (see "Generating subtitles" in the README). Uploading an SRT still works.');
+  // X's account names and pictures, looked up once per account (platforms/x.js).
+  for (const p of platforms) p.loadProfiles?.().catch((err) => log.warn(`Couldn't save ${p.name}'s account details: ${err.message}`));
   await startPhoneServer(queue);
 });
 

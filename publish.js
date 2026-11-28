@@ -2,7 +2,7 @@
 // and what both are told about each platform.
 import { platforms } from './platforms/index.js';
 import { ApiError } from './platforms/http.js';
-import { problemsFor, effectiveText, resolveTitle, isVideo, burnLanguage, burnTarget, languageName, textSlides } from './public/rules.js';
+import { problemsFor, platformLabel, effectiveText, resolveTitle, isVideo, burnLanguage, burnTarget, languageName, textSlides } from './public/rules.js';
 import { slideMedia } from './slides.js';
 import { log, runWithContext, step, currentStep } from './log.js';
 import { publicBaseUrl, videoTools, getMedia, fitVideo, burnSubtitles, keepVideo } from './media.js';
@@ -20,6 +20,8 @@ export function describe(p) {
     textForbids: p.textForbids ?? '',
     threads: Boolean(p.threads),
     subtitleTracks: Boolean(p.subtitleTracks),
+    // X's accounts ({ id, label, picture }); the page and the phone offer a choice when there are several.
+    accounts: p.accounts?.() ?? [],
     envVars: p.envVars,
     configured: p.isConfigured(),
     publicUrlReady: Boolean(publicBaseUrl()),
@@ -107,7 +109,7 @@ export async function publish(text, ids, media, options, subtitles = {}, onEvent
   const postId = ++postCount;
   const selected = platforms.filter((p) => ids.includes(p.id));
   const files = [...media, ...Object.values(subtitles).flatMap(Object.values)].map((m) => `${m.name} (${mb(m.size)})`).join(', ');
-  log.info(`[post ${postId}] Posting to ${selected.map((p) => p.name).join(', ')}${files ? ` with ${files}` : ''}${from ? ` (${from})` : ''}`);
+  log.info(`[post ${postId}] Posting to ${selected.map((p) => platformLabel(describe(p), options[p.id])).join(', ')}${files ? ` with ${files}` : ''}${from ? ` (${from})` : ''}`);
 
   const sent = {}; // platform id -> the media it was given, for keptVideos
   const results = await Promise.all(selected.map((p) => runWithContext(
@@ -134,7 +136,7 @@ export async function publish(text, ids, media, options, subtitles = {}, onEvent
         sent[p.id] = ownMedia;
         step('Posting', { quiet: true });
         const value = await p.post(effectiveText(text, own, p.id), ownMedia, postOptions);
-        result = { id: p.id, name: p.name, ok: true, url: value?.url ?? null, warnings: value?.warnings ?? [], todo: value?.todo ?? null, error: null };
+        result = { id: p.id, name: platformLabel(describe(p), own), ok: true, url: value?.url ?? null, warnings: value?.warnings ?? [], todo: value?.todo ?? null, error: null };
         log.info(`Posted in ${seconds(Date.now() - started)}${result.url ? `: ${result.url}` : ''}`);
         for (const w of result.warnings) log.warn(w);
       } catch (err) {

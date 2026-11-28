@@ -1,6 +1,6 @@
 // Socialifer's page: the platform picker, per-platform tabs (fields, errors, previews), and wiring.
 import { $, el, logo, truncate, BRAND_COLORS } from './dom.js';
-import { countFor, problemsFor, adjustmentsFor, resolveTitle, effectiveText, splitThread, postKind, textSlides } from '/rules.js';
+import { countFor, problemsFor, platformLabel, adjustmentsFor, resolveTitle, effectiveText, splitThread, postKind, textSlides } from '/rules.js';
 import { state, hooks, activeTargets, saveSelected, write, KEYS } from './state.js';
 import { FIELDS, fieldsOf, loadSettings, platformOptions, mirrored, fieldUploading, renderField } from './fields.js';
 import { addFiles, mediaMeta, uploadsBusy, uploadsFailed, isVideoFile } from './uploads.js';
@@ -191,7 +191,7 @@ function updateSection(p, { text, own, options, media, problems, notes }) {
   // Fields that don't apply to what's attached are hidden.
   for (const f of fieldsOf(p.id)) {
     const node = section.querySelector(`[data-key="${f.key}"]`);
-    if (node) node.hidden = f.when ? !f.when({ media, values: state.settings[p.id] }) : false;
+    if (node) node.hidden = f.when ? !f.when({ media, values: state.settings[p.id], platform: p }) : false;
   }
 
   // Each problem goes under its field when it has one; the rest, and notes, go at the top.
@@ -320,7 +320,7 @@ function update() {
     : '';
   if (review && state.phase === 'ready') renderWhen(kind, { youtubeVideo: kind === 'video' && ids.includes('youtube'), platforms: ids });
   $('when').hidden = !review || state.phase !== 'ready';
-  const postNow = targets.length > 1 ? `Post to ${targets.length} platforms` : targets.length === 1 ? `Post to ${targets[0].name}` : 'Post';
+  const postNow = targets.length > 1 ? `Post to ${targets.length} platforms` : targets.length === 1 ? `Post to ${platformLabel(targets[0], state.settings[targets[0].id])}` : 'Post';
   $('post-label').textContent = !review ? 'Next: review and post'
     : state.phase === 'ready' && choice.mode === 'now' ? 'Post now'
     : state.phase === 'ready' && !choice.now && choice.label ? choice.label : postNow;

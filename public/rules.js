@@ -371,7 +371,19 @@ export function adjustmentsFor(platform, media, options = {}, text = '') {
   return notes;
 }
 
-// platform: { id, limit, media: rules, title?, textForbids?, threads?, publicUrlReady, canCompress },
+// The account a post goes to, when a platform has several (X): options.account is its id, account 1 by default.
+export function accountOf(platform, options = {}) {
+  const list = platform?.accounts ?? [];
+  return list.length > 1 ? list.find((a) => a.id === String(options.account ?? '1')) ?? null : null;
+}
+
+// "X (@handle)" when the platform has several accounts and options say which, else just its name.
+export function platformLabel(platform, options = {}) {
+  const account = options?.account != null && accountOf(platform, options);
+  return account ? `${platform.name} (${account.label})` : platform?.name;
+}
+
+// platform: { id, limit, media: rules, title?, textForbids?, threads?, accounts?, publicUrlReady, canCompress },
 // media: [{ name, type, size, duration? }], options: per-platform fields such as { text, title, tags }.
 // Returns a list of human-readable reasons the post can't go to this platform.
 export function problemsFor(platform, text, media, options = {}) {
@@ -381,6 +393,9 @@ export function problemsFor(platform, text, media, options = {}) {
   text = effectiveText(text, options, platform.id);
   const thread = threadFor(platform, text, options);
   const length = countFor(platform.id, text);
+  if ((platform.accounts?.length ?? 0) > 1 && !accountOf(platform, options)) {
+    problems.push(`That ${platform.name} account isn't set up any more. Choose another under Account`);
+  }
   if (thread) {
     if (thread.length > THREAD_MAX_POSTS) problems.push(`Too long even for a thread (${thread.length} posts; the limit is ${THREAD_MAX_POSTS})`);
   } else if (length > platform.limit && platform.threads) {

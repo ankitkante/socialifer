@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { countFor, problemsFor, splitSlides, textSlides, burnLanguage, burnTarget, parseSrt, formatSrt, isSubtitleLanguage, SUBTITLE_LANGUAGES } from '../public/rules.js';
+import { countFor, problemsFor, platformLabel, splitSlides, textSlides, burnLanguage, burnTarget, parseSrt, formatSrt, isSubtitleLanguage, SUBTITLE_LANGUAGES } from '../public/rules.js';
 import x from '../platforms/x.js';
 import mastodon from '../platforms/mastodon.js';
 import instagram from '../platforms/instagram.js';
@@ -25,6 +25,15 @@ test('counts links as 23 characters on X and Mastodon only', () => {
 test('flags text over the limit', () => {
   assert.deepEqual(problemsFor(describe(x), 'a'.repeat(280), []), []);
   assert.match(problemsFor(describe(x), 'a'.repeat(281), [])[0], /too long/);
+});
+
+test('names the X account when there are several, and flags one that is gone', () => {
+  const two = { ...describe(x), name: 'X', accounts: [{ id: '1', label: '@one' }, { id: '2', label: '@two' }] };
+  assert.equal(platformLabel(two, { account: '2' }), 'X (@two)');
+  assert.equal(platformLabel(two, {}), 'X');
+  assert.equal(platformLabel({ ...two, accounts: [two.accounts[0]] }, { account: '1' }), 'X');
+  assert.deepEqual(problemsFor(two, 'hi', [], { account: '2' }), []);
+  assert.match(problemsFor(two, 'hi', [], { account: '3' })[0], /isn't set up any more/);
 });
 
 test('enforces media counts and mixing', () => {

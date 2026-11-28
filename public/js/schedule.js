@@ -2,9 +2,10 @@
 // and the changes a waiting one allows: Post now, Move, Edit (text and settings) and Cancel. Any post can be
 // deleted for good. Anything already on a platform is changed there; YouTube's link opens YouTube Studio.
 import { $, el, logo, truncate } from './dom.js';
-import { formatTime, formatDay, problemsFor, sideBySide, SCHEDULE } from '/rules.js';
+import { formatTime, formatDay, problemsFor, platformLabel, sideBySide, SCHEDULE } from '/rules.js';
 import { FIELDS, fieldsOf } from '/fields.js';
 import { state } from './state.js';
+import { accountPicker } from './fields.js';
 import { schedule, loadSchedule, timeOf, whenLabel, picker, dayValue, timeValue, fromInputs } from './when.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -40,7 +41,11 @@ function statusOf(p) {
   return { className: 'fail', text: failed === results.length ? 'Failed' : `${failed} failed` };
 }
 
-const nameOf = (id) => state.platforms.find((p) => p.id === id)?.name ?? id;
+// With a post's options, X's name says which account: "X (@handle)".
+const nameOf = (id, options) => {
+  const platform = state.platforms.find((p) => p.id === id);
+  return platform ? platformLabel(platform, options?.[id]) : id;
+};
 const snippet = (p, n) => {
   const text = p.text || Object.values(p.options ?? {}).find((o) => o.text)?.text || p.files.map((f) => f.name).join(', ') || 'No text';
   const t = truncate(text.replace(/\s+/g, ' '), n);
@@ -108,8 +113,13 @@ function openMove(p) {
 }
 
 // One control for a platform field, bound to values (no image fields: the files stay as they are).
-function control(f, values) {
+function control(f, values, id) {
   let input;
+  if (f.type === 'account') {
+    const platform = state.platforms.find((p) => p.id === id);
+    return el('div', { className: 'field' }, el('span', { textContent: f.label }),
+      accountPicker(platform, values[f.key] ?? f.initial, (account) => { values[f.key] = account; }));
+  }
   if (f.type === 'check') {
     input = el('input', { type: 'checkbox', checked: Boolean(values[f.key]) });
     input.addEventListener('change', () => { values[f.key] = input.checked; });
@@ -136,7 +146,8 @@ function openEdit(p) {
   if (p.youtube === 'done') parts.push(el('p', { className: 'when-warning', textContent: 'YouTube already has this video. Changes here reach the other platforms; change YouTube in YouTube Studio.' }));
   for (const id of p.platforms) {
     const values = options[id] ??= {};
-    const fields = fieldsOf(id).filter((f) => f.type !== 'image' && (!f.when || f.when({ media, values })));
+    const platform = state.platforms.find((x) => x.id === id);
+    const fields = fieldsOf(id).filter((f) => f.type !== 'image' && (!f.when || f.when({ media, values, platform })));
     const own = typeof values.text === 'string'
       ? [(() => {
         const box = el('textarea', { value: values.text });
@@ -146,7 +157,7 @@ function openEdit(p) {
       : [];
     if (!fields.length && !own.length) continue;
     parts.push(el('section', { className: 'edit-platform' }, el('h3', {}, logo(id), nameOf(id)),
-      el('div', { className: 'fields' }, ...own, ...fields.map((f) => control(f, values)))));
+      el('div', { className: 'fields' }, ...own, ...fields.map((f) => control(f, values, id)))));
   }
   $('edit-body').replaceChildren(...parts);
   $('edit-status').textContent = '';
@@ -195,7 +206,7 @@ function detail(p) {
     const label = id === 'youtube' && youtubeAhead(p) ? `On YouTube, public ${whenLabel(p.at)}` : 'View post';
     const line = r?.ok ? (r.url ? el('a', { href: r.url, target: '_blank', rel: 'noopener', textContent: label }) : 'Posted')
       : live ? `${live.step}…` : p.state === 'waiting' ? 'Waiting' : '';
-    return el('li', { className: r ? (r.ok ? 'ok' : 'fail') : '' }, logo(id), el('span', {}, el('b', { textContent: nameOf(id) }), ' ',
+    return el('li', { className: r ? (r.ok ? 'ok' : 'fail') : '' }, logo(id), el('span', {}, el('b', { textContent: nameOf(id, p.options) }), ' ',
       r && !r.ok ? el('span', { className: 'err', textContent: r.error }) : line));
   })));
 

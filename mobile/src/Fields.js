@@ -30,12 +30,13 @@ export default function PlatformCard({ p, post, check, editable, onOption, onTex
   const text = effectiveText(post.text, own, p.id);
   const count = counter(p, text, own);
   const media = metaOf(post.media);
-  const visible = (f) => !f.when || f.when({ media, values: own });
+  const visible = (f) => !f.when || f.when({ media, values: own, platform: p });
 
   const field = (f) => (
     <Field
       key={f.key}
       f={f}
+      platform={p}
       value={own[f.key]}
       values={own}
       post={post}
@@ -134,9 +135,11 @@ function DateField({ f, value, editable, onChange }) {
   );
 }
 
-function Field({ f, value, values, post, editable, placeholder, onChange, onPickImage, onRemoveImage }) {
+function Field({ f, platform, value, values, post, editable, placeholder, onChange, onPickImage, onRemoveImage }) {
   let control;
-  if (f.type === 'slideStyle') {
+  if (f.type === 'account') {
+    control = <AccountSelect f={f} accounts={platform?.accounts ?? []} value={value} editable={editable} onChange={onChange} />;
+  } else if (f.type === 'slideStyle') {
     control = <StylePicker f={f} value={value} background={values.slideBackground} editable={editable} onChange={onChange} />;
   } else if (f.type === 'slideBackground') {
     control = <BackgroundPicker f={f} value={value} editable={editable} onChange={onChange} />;
@@ -184,6 +187,42 @@ function Field({ f, value, values, post, editable, placeholder, onChange, onPick
     <View style={{ gap: 2 }}>
       {control}
       {f.hint ? <Text style={styles.hint}>{f.hint}</Text> : null}
+    </View>
+  );
+}
+
+// X's Account dropdown: each account's picture and @handle, in a list without a title (as in the mockup).
+function AccountSelect({ f, accounts, value, editable, onChange }) {
+  const [open, setOpen] = useState(false);
+  const current = accounts.find((a) => a.id === String(value)) ?? accounts[0];
+  const face = (a, size) => (a?.picture
+    ? <Image source={{ uri: a.picture }} style={[styles.avatar, { width: size, height: size }]} accessibilityIgnoresInvertColors />
+    : <View style={[styles.avatar, { width: size, height: size }]} />);
+  return (
+    <View style={{ gap: 4 }}>
+      <Text style={styles.label}>{f.label}</Text>
+      <Pressable style={[styles.input, styles.accountRow]} onPress={() => editable && setOpen(true)} accessibilityRole="button" accessibilityLabel={`${f.label}: ${current?.label ?? ''}`}>
+        {face(current, 28)}
+        <Text style={[styles.selectText, { flex: 1 }]}>{current?.label}</Text>
+        <Text style={styles.selectText}>▾</Text>
+      </Pressable>
+      <Portal>
+        <Dialog visible={open} onDismiss={() => setOpen(false)} style={styles.sheet}>
+          <Dialog.ScrollArea style={{ maxHeight: 420, paddingHorizontal: 0 }}>
+            <ScrollView contentContainerStyle={{ paddingVertical: 12 }}>
+              <RadioButton.Group value={current?.id ?? ''} onValueChange={(v) => { onChange(v); setOpen(false); }}>
+                {accounts.map((a) => (
+                  <Pressable key={a.id} style={styles.accountChoice} onPress={() => { onChange(a.id); setOpen(false); }} accessibilityRole="radio" accessibilityState={{ checked: a.id === current?.id }}>
+                    <RadioButton.Android value={a.id} color={colors.accent} />
+                    {face(a, 32)}
+                    <Text style={[styles.choiceText, a.id === current?.id && { fontFamily: 'Inter_600SemiBold' }]}>{a.label}</Text>
+                  </Pressable>
+                ))}
+              </RadioButton.Group>
+            </ScrollView>
+          </Dialog.ScrollArea>
+        </Dialog>
+      </Portal>
     </View>
   );
 }
@@ -238,4 +277,7 @@ const styles = StyleSheet.create({
   sheet: { backgroundColor: colors.bg },
   sheetTitle: { fontSize: 18, fontFamily: 'Inter_600SemiBold', color: colors.text },
   choiceText: { fontSize: 15, color: colors.text, fontFamily: 'Inter_400Regular' },
+  avatar: { borderRadius: 999, backgroundColor: colors.line },
+  accountRow: { flexDirection: 'row', alignItems: 'center', gap: 10, minHeight: 48 },
+  accountChoice: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 12, minHeight: 52 },
 });

@@ -5,7 +5,7 @@
 import { useState } from 'react';
 import { Linking, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Dialog, IconButton, Portal } from 'react-native-paper';
-import { formatDay, formatTime, nextFreeTime, outsideHours, postKind, sideBySide, SCHEDULE } from '../../public/rules.js';
+import { formatDay, formatTime, nextFreeTime, outsideHours, platformLabel, postKind, sideBySide, SCHEDULE } from '../../public/rules.js';
 import { Picker, takenSlots, timeOf, whenLabel } from './When';
 import { Button, Screen, colors, Text, TextInput } from './ui';
 import Logo, { BrandMark } from './Logo';
@@ -87,7 +87,11 @@ export function PostSheet({ p, posts, platforms, connected, act, onClose }) {
   const [busy, setBusy] = useState(false);
   const results = new Map((p.results ?? []).map((r) => [r.id, r]));
   const youtube = results.get('youtube');
-  const name = (id) => platforms.find((x) => x.id === id)?.name ?? id;
+  // "X (@handle)" when X has several accounts.
+  const name = (id) => {
+    const platform = platforms.find((x) => x.id === id);
+    return platform ? platformLabel(platform, p.options?.[id]) : id;
+  };
   const run = async (action, body) => {
     setBusy(true);
     try {

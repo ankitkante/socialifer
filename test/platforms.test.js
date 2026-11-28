@@ -182,6 +182,23 @@ test('X posts a numbered thread with the settings on the first post', async (t) 
   assert.equal(result.url, 'https://x.com/i/web/status/P1');
 });
 
+test('X posts as the chosen account, and refuses one that is no longer in .env', async (t) => {
+  Object.assign(process.env, {
+    X_API_KEY: 'k', X_API_SECRET: 's', X_ACCESS_TOKEN: 't1', X_ACCESS_SECRET: 's1', X_ACCESS_TOKEN_2: 't2', X_ACCESS_SECRET_2: 's2',
+  });
+  t.after(() => { delete process.env.X_ACCESS_TOKEN_2; delete process.env.X_ACCESS_SECRET_2; });
+  const calls = stubFetch(t, () => Response.json({ data: { id: 'P1' } }));
+  const { default: x, accounts } = await import('../platforms/x.js');
+  assert.deepEqual(accounts().map((a) => a.id), ['1', '2']);
+  assert.deepEqual(x.accounts().map((a) => a.label), ['Account 1', 'Account 2']);
+
+  await x.post('Hello', [], { account: '2' });
+  await x.post('Hello', [], {});
+  const tokens = calls.map((c) => /oauth_token="([^"]+)"/.exec(c.opts.headers.Authorization)[1]);
+  assert.deepEqual(tokens, ['t2', 't1']);
+  await assert.rejects(x.post('Hello', [], { account: '3' }), /isn't set up in \.env any more/);
+});
+
 test('Instagram builds Reel fields', async (t) => {
   Object.assign(process.env, { INSTAGRAM_ACCESS_TOKEN: 'it', INSTAGRAM_USER_ID: '123', INSTAGRAM_GRAPH_HOST: 'https://graph.facebook.com' });
   const calls = stubFetch(t, (url) => {
