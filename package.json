@@ -12,6 +12,7 @@
     "dev": "node --watch --env-file-if-exists=.env server.js",
     "test": "node --test",
     "youtube-auth": "node --env-file-if-exists=.env scripts/youtube-auth.js",
+    "x-auth": "node --env-file-if-exists=.env scripts/x-auth.js",
     "tunnel": "node --env-file-if-exists=.env scripts/tunnel.js",
     "start-all": "node --env-file-if-exists=.env scripts/start-all.js",
     "website": "node scripts/website.js",
