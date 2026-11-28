@@ -82,7 +82,9 @@ const imagePost = (extra = {}) => ({
 
 test('a post arrives in parts, is queued, posted and collected', async () => {
   const id = newId();
-  const created = await (await send('PUT', `/app/posts/${id}`, { json: imagePost() })).json();
+  // Immediately, not the automatic time: that's the next slot in posting hours, so hours away at night.
+  const post = imagePost({ when: 'now' });
+  const created = await (await send('PUT', `/app/posts/${id}`, { json: post })).json();
   assert.equal(created.state, 'receiving');
   assert.deepEqual(created.missing, [0, 1]);
 
@@ -112,7 +114,7 @@ test('a post arrives in parts, is queued, posted and collected', async () => {
   assert.equal(await getMedia(call.options.youtube.thumbnail), null);
 
   // Sending the same post again doesn't post it twice.
-  const again = await (await send('PUT', `/app/posts/${id}`, { json: imagePost() })).json();
+  const again = await (await send('PUT', `/app/posts/${id}`, { json: post })).json();
   assert.equal(again.state, 'done');
   assert.equal(calls.length, before + 1);
 
