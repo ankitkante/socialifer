@@ -66,7 +66,12 @@ The whole feature will be re-reviewed separately; these items wait for that.
 - **Calendar from Pick a time** (B · idea, 2026-11-18): open the Calendar while picking a time, to see the whole week; for now the day strip shows the picked day.
 - **Edit a scheduled post's settings in the app** (P · scheduling build): the app edits the text only; settings are edited on the web page.
 - **Retry a failed scheduled post** (B · scheduling build): its files are deleted after posting, so a failed platform can't be retried from Calendar. The phone's own copy still has Send again.
-- **Reddit reminder in "Finish by hand"** (P · idea 2026-11-17, phone test 2026-11-18): the reminder covers YouTube and Substack; Reddit's API is closed to new apps (see [decisions.md](decisions.md)), so remind the user to post on Reddit by hand too: Copy text, Share for photos and text, a button that opens their profile's post page, and Done. **Open question (2026-11-19):** build it like the Substack part with no mockup, or mock it up first?
+- **Better "Finish by hand"** (B · idea, 2026-11-29, design first, later): today Substack's reminder shows after every post, with one Done for everything. Proposed:
+  - **By-hand platforms in "Post to":** Substack and Reddit become pills marked "by hand", so only the picked ones are reminded about.
+  - **A checklist:** one card per platform (e.g. "Reddit: Copy text · Share photo · Open Reddit ✓"), each ticked off on its own; YouTube's "make it public" joins the same list.
+  - **Progress in Posts:** "Finish by hand · 1 of 2 left" until every card is ticked.
+  - **Fill in what's possible:** Reddit gets its own title and text on Review; check whether Reddit's submit link takes a title and text, so Open Reddit lands pre-filled.
+- **Image paths in the web page's "Finish by hand"** (W · idea, 2026-11-29, low priority): video posts list the saved video's path (with Copy path) for Substack and Reddit; image posts list nothing, since images go out as picked and the user uploads the same file. Show each image's name or path too, as a reminder of which files to upload. The app already has Share photo for Substack.
 - **Settings page** (idea, 2026-11-18): change settings from the web page or the app instead of editing `.env`. Needs its own design first. Wanted:
   - **Where posts are saved** (`POSTS_DIR`).
   - **Scheduling rules** (`SCHEDULE` in `public/rules.js`): posting hours, the gaps between posts (text, image and video, and text next to an image or video), posts per day, and possibly per-platform limits.
