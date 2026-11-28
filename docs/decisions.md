@@ -31,4 +31,5 @@ Choices already made, with the reasons. Check here before reopening one; ideas s
   - **Logs (2026-11-20):** ISO 8601 times with the zone offset, so logs from users in other countries read correctly; one timing line per post to check the scheduling.
   - **Posting hours are a block, not a warning:** a picked time outside 9 AM to 11 PM is refused by the page, the app and the laptop (`outsideHours` in `public/rules.js`).
   - **Substack from a text post:** Share text opens Android's share sheet (pick Substack's app), next to Copy text.
+- **Several X accounts (2026-11-29):** X only, through the one X app, so one credit balance pays for all. One account per post, picked in an Account dropdown with each account's picture and @handle (web page and app), remembered; the "Post to" pills stay one per platform. Chosen over a pill per account in the "Several X accounts mockup" artifact, https://claude.ai/artifact/VVhWmqkfFFqaKeVMFgDmGm (private to the user). OAuth 1.0a can only grant "Read and write" for the whole app; moving to OAuth 2.0's narrow scopes is in the backlog.
 - **X limit defaults to 280**; `X_CHAR_LIMIT` exists for Premium accounts (up to 25,000).

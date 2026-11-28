@@ -8,6 +8,12 @@ What has been tried live, and what's still to try. Offline checks (`npm test`) a
 
 ## To test
 
+### Several X accounts (built 2026-11-29, [platforms.md](platforms.md))
+
+- **Edit post:** open a scheduled X post's Edit on the web page (the app's Edit changes only the text), change its account, save; it should go out from the new account, and its details should name it.
+- **Log line:** after a server restart, a post's first log line should name the account, like `Posting to X (@handle)`.
+- **One account only:** with `X_ACCESS_TOKEN_2` taken out of `.env` (and a restart), the Account field should disappear and posts go to account 1, even if account 2 was last chosen.
+
 ### App: send order (fixed 2026-11-28 on `fix/send-order`)
 
 - **Oldest first:** make two posts while the laptop is unreachable, then connect; the older one should reach the laptop first and get the earlier time.
@@ -96,6 +102,7 @@ What has been tried live, and what's still to try. Offline checks (`npm test`) a
 
 ### Platforms
 
+- **X, several accounts (2026-11-29):** `npm run x-auth` added a second account; the startup lookup found both handles and pictures; the Account dropdown with pictures on the web page and in the app; a text post to each account (web to one, app to the other), with "X (@handle)" in the results.
 - **X:** text post (2026-11-04); a 447 MB video in 107 parts (2026-11-04; X dropped the connection once, ECONNRESET, and the part retry recovered); Made with AI label and alt text on an image post (2026-11-17).
 - **Instagram:** a Reel from a 447 MB video, compressed to fit 300 MB and fetched through the cloudflared tunnel (2026-11-04).
 - **YouTube:** a private test upload (2026-11-04). A public video went public at once (2026-11-18), so the forced-private lock may not apply any more; check with a scheduled video.

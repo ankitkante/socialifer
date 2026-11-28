@@ -20,7 +20,8 @@ Everything still to do: features and fixes not built. What's built but not yet t
 
 ## 2. X
 
-- Nothing open.
+- **Account picture in post lists** (B · idea, 2026-11-29): with several X accounts, the Posts list and Calendar show only the X logo; the account is named in a post's details. Show the account's small picture beside the X logo so posts can be told apart at a glance.
+- **Sign in to X with OAuth 2.0** (S · idea, 2026-11-29): X's OAuth 1.0a (used today) only has app-wide levels, and "Read and write" also lets the app follow and block accounts, change the profile and read the timeline. OAuth 2.0 asks only for what's used: `tweet.read`, `tweet.write`, `users.read`, `media.write`, `offline.access`. Cost: every account signs in again, and its 2-hour token must be renewed with a refresh token kept in `.env` (as YouTube does).
 
 ## 3. Instagram
 
@@ -86,7 +87,7 @@ The brand itself (name, logo, colours, fonts, voice) is in [brand/README.md](../
 
 ## 10. More ideas
 
-- **Several accounts on one platform** (B · idea, 2026-11-19): post to more than one account on the same platform (two X accounts, say). Today each platform has one set of credentials in `.env`. Discuss before building.
+- **Several accounts on other platforms** (B · idea, 2026-11-19): built for X on 2026-11-29 (see [decisions.md](decisions.md)); other platforms still take one account. Discuss before building.
 
 ## 11. Ready for other users
 
