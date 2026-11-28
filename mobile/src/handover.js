@@ -19,7 +19,11 @@ export async function handOver(pairing, onChange, skipId) {
   if (busy) return null;
   busy = true;
   try {
-    for (const { id } of listPosts().filter((p) => (p.state === 'ready' || p.state === 'sending') && p.id !== skipId)) {
+    // Oldest first: the laptop gives the first post to arrive the next free time, so sending newest first
+    // would push an earlier post behind a later one.
+    const waiting = listPosts({ sortBy: 'readyAt', sortDesc: false })
+      .filter((p) => (p.state === 'ready' || p.state === 'sending') && p.id !== skipId);
+    for (const { id } of waiting) {
       // Read again just before sending: a ready post may have been deleted while the posts before it went.
       const post = readPost(id);
       if (post && (post.state === 'ready' || post.state === 'sending')) await send(pairing, post, onChange);

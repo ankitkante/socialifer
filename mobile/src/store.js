@@ -32,14 +32,19 @@ function writeJson(file, value) {
   file.writeSync(JSON.stringify(value));
 }
 
-export function listPosts() {
+// Newest first by default, for the screen. A post without the chosen field (readyAt on older posts)
+// sorts by createdAt instead.
+export function listPosts({ sortBy = 'createdAt', sortDesc = true } = {}) {
   const dir = postsDir();
   if (!dir.exists) return [];
   return dir.list()
     .filter((entry) => entry instanceof Directory)
     .map((entry) => readJson(new File(entry, 'post.json'), null))
     .filter(Boolean)
-    .sort((a, b) => b.createdAt - a.createdAt);
+    .sort((a, b) => {
+      const d = (a[sortBy] ?? a.createdAt) - (b[sortBy] ?? b.createdAt);
+      return sortDesc ? -d : d;
+    });
 }
 
 export const readPost = (id) => readJson(new File(postDir(id), 'post.json'), null);

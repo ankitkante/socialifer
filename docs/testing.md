@@ -8,6 +8,10 @@ What has been tried live, and what's still to try. Offline checks (`npm test`) a
 
 ## To test
 
+### App: send order (fixed 2026-11-28 on `fix/send-order`)
+
+- **Oldest first:** make two posts while the laptop is unreachable, then connect; the older one should reach the laptop first and get the earlier time.
+
 ### Instagram text carousels (built 2026-11-24, [platforms.md](platforms.md))
 
 - **Web page:** Slide style and Background being remembered for the next post; Story hidden.
