@@ -56,7 +56,7 @@ The whole feature will be re-reviewed separately; these items wait for that.
 
 ## 7. Housekeeping
 
-- **One-click start** (S · idea, 2026-11-28): start the server with one click (a desktop shortcut, say), instead of opening VS Code and running two commands in its terminal (`npm start` and, for Instagram, `npm run tunnel`). Discuss the options first.
+- **One-click start** (S · idea, 2026-11-28): start the server with one click (a desktop shortcut, say), instead of opening VS Code and running a command in its terminal. Since 2026-11-28 `npm run start-all` runs the tunnel and the server together, so it's down to one command. Discuss the options first.
 
 - **Uploads left behind by a page reload** (W · live test): reloading or closing the page with files attached leaves them in `uploads/` until the 24-hour cleanup (about 430 MB after a day of testing). The page also forgets a running subtitle job. Both are the deferred "post survives a reload" idea.
 - **Automated tests for the app** (P · idea, 2026-11-18): the app has none today. Start with logic tests of the plain JS files (`sign.js`, `store.js`, `handover.js`) via `node --test`, with no new packages. Later, maybe end-to-end tests with **Maestro** on the user's own phone over `adb` (USB or Wi-Fi): it supports Expo APKs, installs on Windows and needs Java 17+ and platform-tools. Cloud phones (Maestro Cloud, EAS Workflows, BrowserStack, Firebase Test Lab) can't reach the laptop, so they'd only cover offline screens. Screen tests (Jest + React Native Testing Library) would need new dev packages, so ask first.
