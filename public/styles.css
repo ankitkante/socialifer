@@ -769,8 +769,12 @@ body[data-step="review"] #composer, body[data-step="review"] .picker, body[data-
 /* Posts: filter pills and rows (the mockup's Web Posts). */
 .post-lists { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .filter-pills { display: flex; flex-wrap: wrap; gap: 8px; }
-.filter-pill { font: inherit; font-size: 14px; padding: 8px 14px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); color: var(--text); cursor: pointer; }
-.filter-pill.on { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+/* Posts' filters: the Account picker's dropdown (dropdown() in fields.js), its button a pill, filled in while it
+   narrows the list. */
+.account-picker.filter .account-button { width: auto; min-height: 0; padding: 8px 14px; font-size: 14px; border-radius: 999px; background: var(--surface); }
+.account-picker.filter.on .account-button { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); font-weight: 600; }
+.account-picker.filter .account-list { right: auto; min-width: 200px; }
+.account-option .option-count { margin-left: auto; color: var(--muted); font-size: 13px; font-weight: 400; }
 .post-rows { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; overflow: hidden; }
 .post-row {
   display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; width: 100%; padding: 14px 18px; border: none;
@@ -781,6 +785,8 @@ body[data-step="review"] #composer, body[data-step="review"] .picker, body[data-
 .row-text { flex: 1 1 320px; min-width: 0; font-size: 15px; overflow-wrap: anywhere; }
 .row-status { display: inline-flex; gap: 8px; align-items: center; font-size: 13px; color: var(--muted); }
 .row-status .logos { display: inline-flex; gap: 3px; }
+.logo-account { display: inline-flex; align-items: center; gap: 2px; }
+.mini-avatar { width: 16px; height: 16px; border-radius: 50%; object-fit: cover; background: var(--thumb-bg); }
 .row-status .logo { width: 14px; height: 14px; }
 .row-status.ok { color: var(--ok); }
 .row-status.fail { color: var(--err); }

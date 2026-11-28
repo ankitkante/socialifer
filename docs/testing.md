@@ -8,6 +8,16 @@ What has been tried live, and what's still to try. Offline checks (`npm test`) a
 
 ## To test
 
+### Every post in Posts, with filters (built 2026-11-29)
+
+- **App:** Posts lists web-page posts (finished ones too) with "from the web page", and opens their details. The Status ▾ (All · Drafts · Waiting · Finished · Cancelled) and From ▾ (All · Web page · App) dropdowns filter the list, with counts.
+- **App offline:** with the laptop off, the laptop's posts still show, with "Laptop not connected · its posts as of …".
+- **Web page:** the Status and From dropdowns replace the filter pills.
+
+### X account picture in post lists (built 2026-11-29)
+
+- **Both:** with two X accounts, Posts rows show the account's picture beside X's logo; Calendar events say "X (@handle)".
+
 ### A platform's own text differs from the main post (built 2026-11-29)
 
 - **Web page:** on Review, edit Instagram's box: an amber box under it says "Instagram's text is different from your main post." with "Use the main post's text again"; the tab badge shows an "i" and the checklist before Post a Note. The link brings the main post's text back and the box goes away. Typing the same text as the main post also hides it.

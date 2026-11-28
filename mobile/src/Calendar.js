@@ -8,7 +8,7 @@ import { Dialog, IconButton, Portal } from 'react-native-paper';
 import { formatDay, formatTime, nextFreeTime, outsideHours, platformLabel, postKind, sideBySide, SCHEDULE } from '../../public/rules.js';
 import { Picker, takenSlots, timeOf, whenLabel } from './When';
 import { Button, Screen, colors, Text, TextInput } from './ui';
-import Logo, { BrandMark } from './Logo';
+import Logo, { BrandMark, PostLogo } from './Logo';
 
 const addDays = (ms, n) => { const d = new Date(ms); d.setDate(d.getDate() + n); return d.getTime(); };
 function mondayOf(ms) {
@@ -62,15 +62,15 @@ function studioLink(url) {
   return id ? `https://studio.youtube.com/video/${id}/edit` : 'https://studio.youtube.com/';
 }
 
-const snippet = (p) => (p.text || p.files?.map((f) => f.name).join(', ') || 'No text').replace(/\s+/g, ' ');
+export const snippet = (p) => (p.text || p.files?.map((f) => f.name).join(', ') || 'No text').replace(/\s+/g, ' ');
 
-export function PostCard({ p, withDay, onPress }) {
+export function PostCard({ p, platforms, withDay, onPress }) {
   const status = statusOf(p);
   return (
     <Pressable onPress={onPress} style={[styles.card, styles[status.tone]]}>
       <View style={styles.cardTop}>
         <Text style={styles.cardTime}>{withDay ? whenLabel(when(p)) : formatTime(when(p))}</Text>
-        <View style={styles.logos}>{p.platforms.map((id) => <Logo key={id} id={id} size={14} />)}</View>
+        <View style={styles.logos}>{p.platforms.map((id) => <PostLogo key={id} id={id} size={14} platforms={platforms} options={p.options?.[id]} />)}</View>
       </View>
       <Text style={styles.cardText} numberOfLines={2}>{snippet(p)}</Text>
       <Text style={styles.cardStatus}>{kindLabel[p.kind] ?? ''} · {status.text}{p.source === 'web' ? ' · from the web page' : ''}</Text>
@@ -191,7 +191,11 @@ const HOUR_PX = 36;
 const HOUR_MS = 60 * 60 * 1000;
 const TEXT_PX = 26;
 const MEDIA_PX = 50;
-const names = (p, platforms) => p.platforms.map((id) => platforms.find((x) => x.id === id)?.name ?? id).join(', ');
+// "X (@handle)" with several X accounts.
+const names = (p, platforms) => p.platforms.map((id) => {
+  const platform = platforms.find((x) => x.id === id);
+  return platform ? platformLabel(platform, p.options?.[id]) : id;
+}).join(', ');
 
 // Three looks only (decided 2026-11-19): scheduled, posted (✓, or ✕ when a platform failed) and cancelled. Who
 // picked the time, where it came from and "not sent yet" are in the post's details.

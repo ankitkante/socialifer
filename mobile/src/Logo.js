@@ -1,5 +1,7 @@
 // Platform logos, drawn from the web page's own files in ../public/icons (Simple Icons: one path on a 24×24 grid).
+import { Image, View } from 'react-native';
 import Svg, { Circle, G, Path, Rect } from 'react-native-svg';
+import { accountOf } from '../../public/rules.js';
 import bluesky from '../../public/icons/bluesky.svg';
 import discord from '../../public/icons/discord.svg';
 import facebook from '../../public/icons/facebook.svg';
@@ -32,6 +34,20 @@ export default function Logo({ id, name, size = 20, color }) {
     <Svg width={size} height={size} viewBox="0 0 24 24" accessible={Boolean(name)} accessibilityLabel={name}>
       <Path d={d} fill={color ?? brandColor(id)} />
     </Svg>
+  );
+}
+
+// A platform's logo in a post list; with several X accounts, the account's picture beside it (options: the
+// post's options for that platform), so posts can be told apart at a glance. platforms: the laptop's list.
+export function PostLogo({ id, platforms, options, size = 16, name, color }) {
+  const account = accountOf(platforms?.find((p) => p.id === id), options);
+  const logo = <Logo id={id} size={size} name={account ? `${name ?? id} (${account.label})` : name} color={color} />;
+  if (!account?.picture) return logo;
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}>
+      {logo}
+      <Image source={{ uri: account.picture }} style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: colors.line, opacity: color ? 0.4 : 1 }} accessibilityIgnoresInvertColors />
+    </View>
   );
 }
 

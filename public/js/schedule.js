@@ -2,10 +2,10 @@
 // and the changes a waiting one allows: Post now, Move, Edit (text and settings) and Cancel. Any post can be
 // deleted for good. Anything already on a platform is changed there; YouTube's link opens YouTube Studio.
 import { $, el, logo, truncate } from './dom.js';
-import { formatTime, formatDay, problemsFor, platformLabel, sideBySide, SCHEDULE } from '/rules.js';
+import { formatTime, formatDay, problemsFor, platformLabel, accountOf, sideBySide, SCHEDULE } from '/rules.js';
 import { FIELDS, fieldsOf } from '/fields.js';
 import { state } from './state.js';
-import { accountPicker } from './fields.js';
+import { accountPicker, dropdown } from './fields.js';
 import { schedule, loadSchedule, timeOf, whenLabel, picker, dayValue, timeValue, fromInputs } from './when.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -13,6 +13,7 @@ let weekStart = mondayOf(Date.now());
 let openId = null; // the post shown in the side panel
 let note = ''; // what the last change said (YouTube keeps its own time…)
 let filter = 'all'; // Posts: all, waiting, finished or cancelled
+let source = 'all'; // Posts: all, web (this page) or phone (the app)
 
 function mondayOf(ms) {
   const d = new Date(ms);
@@ -52,6 +53,15 @@ const snippet = (p, n) => {
   return t.cut ? `${t.text}…` : t.text;
 };
 const kindLabel = { text: 'Text', image: 'Image', video: 'Video' };
+
+// Each platform's logo; with several X accounts, the account's picture beside X's, so posts can be told apart.
+function logos(p) {
+  return el('span', { className: 'logos' }, ...p.platforms.map((id) => {
+    const account = accountOf(state.platforms.find((x) => x.id === id), p.options?.[id]);
+    if (!account?.picture) return logo(id);
+    return el('span', { className: 'logo-account', title: account.label }, logo(id), el('img', { className: 'mini-avatar', src: account.picture, alt: account.label }));
+  }));
+}
 
 // A YouTube watch or Shorts link → its page in YouTube Studio, where an uploaded video is changed.
 function studioLink(url) {
@@ -260,13 +270,15 @@ function event(p, top, place) {
   const look = lookOf(p);
   const media = p.kind === 'image' || p.kind === 'video';
   const mark = look === 'posted' ? (status.className === 'fail' ? '✕ ' : '✓ ') : '';
+  // "X (@handle)" with several X accounts.
+  const names = p.platforms.map((id) => nameOf(id, p.options)).join(', ');
   const width = 100 / place.cols;
   const button = el('button', {
     type: 'button', className: `event ${look}${media ? '' : ' chip'}${status.className === 'fail' ? ' failed' : ''}${p.id === openId ? ' open' : ''}`,
-    title: `${formatTime(at(p))} · ${kindLabel[p.kind]} · ${p.platforms.map(nameOf).join(', ')} · ${status.text}`,
+    title: `${formatTime(at(p))} · ${kindLabel[p.kind]} · ${names} · ${status.text}`,
   },
   el('b', { textContent: `${mark}${formatTime(at(p))} ${kindLabel[p.kind]}` }),
-  ...(media ? [el('span', { textContent: p.platforms.map(nameOf).join(', ') })] : [el('span', { textContent: ` · ${p.platforms.map(nameOf).join(', ')}` })]));
+  ...(media ? [el('span', { textContent: names })] : [el('span', { textContent: ` · ${names}` })]));
   Object.assign(button.style, { top: `${top}px`, left: `calc(${place.col * width}% + 4px)`, width: `calc(${width}% - 6px)` });
   button.addEventListener('click', () => { openId = p.id; note = ''; render(); });
   return button;
@@ -333,13 +345,19 @@ $('calendar-prev').addEventListener('click', () => { weekStart = addDays(weekSta
 $('calendar-next').addEventListener('click', () => { weekStart = addDays(weekStart, 7); renderCalendar(); });
 $('calendar-today').addEventListener('click', () => { weekStart = mondayOf(Date.now()); renderCalendar(); });
 
-// ---- Posts: filter pills (All, Waiting, Finished, Cancelled), waiting soonest first, the rest newest first ----
+// ---- Posts: two filter dropdowns, status (All, Waiting, Finished, Cancelled) and where it was written (a dropdown
+// each, as Gmail and Drive do), waiting soonest first, the rest newest first. The app has the same, plus Drafts. ----
 
 const FILTERS = [
   ['all', 'All', () => true],
   ['waiting', 'Waiting', (p) => p.state === 'waiting' || p.state === 'posting'],
   ['finished', 'Finished', (p) => p.state === 'done' || p.state === 'unknown'],
   ['cancelled', 'Cancelled', (p) => p.state === 'cancelled'],
+];
+const SOURCES = [
+  ['all', 'All', () => true],
+  ['web', 'Web page', (p) => p.source === 'web'],
+  ['phone', 'App', (p) => p.source === 'phone'],
 ];
 
 function row(p) {
@@ -348,7 +366,7 @@ function row(p) {
   const button = el('button', { type: 'button', className: `post-row ${status.className}${p.id === openId ? ' open' : ''}` },
     el('span', { className: 'row-text', textContent: snippet(p, 140) }),
     el('span', { className: `row-status ${status.className}` },
-      el('span', { className: 'logos' }, ...p.platforms.map(logo)),
+      logos(p),
       `${status.className === 'ok' ? '✓ ' : ''}${Number.isFinite(t) ? whenLabel(t) : ''} · ${status.text}`));
   button.addEventListener('click', () => { openId = p.id; note = ''; render(); });
   return button;
@@ -362,17 +380,22 @@ export function renderPosts() {
     return wa ? a.at - b.at : (at(b) ?? 0) - (at(a) ?? 0);
   };
   $('posts-note').textContent = schedule.error || 'Waiting posts are kept on the laptop and can be changed until they go out.';
-  const pills = el('div', { className: 'filter-pills', role: 'group', ariaLabel: 'Show' }, ...FILTERS.map(([id, label, test]) => {
-    const n = schedule.posts.filter(test).length;
-    const pill = el('button', { type: 'button', className: `filter-pill${filter === id ? ' on' : ''}`, textContent: id === 'all' ? label : `${label} ${n}` });
-    pill.setAttribute('aria-pressed', String(filter === id));
-    pill.addEventListener('click', () => { filter = id; renderPosts(); });
-    return pill;
-  }));
-  const shown = schedule.posts.filter(FILTERS.find(([id]) => id === filter)[2]).sort(waitingFirst);
-  $('post-lists').replaceChildren(pills, shown.length
+  const testOf = (list, id) => list.find(([key]) => key === id)[2];
+  // "Status: All ▾": the page's dropdown, as X's Account picker (fields.js). Each choice says how many posts it
+  // has, counted among those the other dropdown lets through.
+  const menu = (title, list, current, pick, others) => dropdown(
+    list.map(([id, label, test]) => ({ id, label, count: schedule.posts.filter((p) => others(p) && test(p)).length })),
+    current, (id) => { pick(id); renderPosts(); }, { title, className: `filter${current === 'all' ? '' : ' on'}` });
+  const bySource = testOf(SOURCES, source);
+  const byStatus = testOf(FILTERS, filter);
+  const shown = schedule.posts.filter((p) => byStatus(p) && bySource(p)).sort(waitingFirst);
+  $('post-lists').replaceChildren(
+    el('div', { className: 'filter-pills' },
+      menu('Status', FILTERS, filter, (id) => { filter = id; }, bySource),
+      menu('From', SOURCES, source, (id) => { source = id; }, byStatus)),
+    shown.length
     ? el('div', { className: 'post-rows' }, ...shown.map(row))
-    : el('p', { className: 'hint', textContent: filter === 'all' ? 'No posts yet. Posts you schedule or post show here.' : 'Nothing here.' }));
+    : el('p', { className: 'hint', textContent: filter === 'all' && source === 'all' ? 'No posts yet. Posts you schedule or post show here.' : 'Nothing here.' }));
   showDetail($('posts-detail'));
 }
 

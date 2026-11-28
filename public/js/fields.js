@@ -118,15 +118,23 @@ function styleThumb(styleId, backgroundId) {
   return thumb;
 }
 
-// The Account dropdown (X with several accounts): each account's picture and @handle. A list of buttons
-// instead of a <select>, since options can't hold pictures. onPick(id) runs when one is chosen.
+// The Account dropdown (X with several accounts): each account's picture and @handle. onPick(id) runs when one
+// is chosen.
 export function accountPicker(platform, value, onPick) {
-  const accounts = platform?.accounts ?? [];
   const face = (a) => (a?.picture ? el('img', { className: 'avatar', src: a.picture, alt: '' }) : el('span', { className: 'avatar', ariaHidden: 'true' }));
+  return dropdown((platform?.accounts ?? []).map((a) => ({ id: a.id, label: a.label, face: () => face(a) })), String(value), onPick);
+}
+
+// The page's dropdown, used by the Account picker and Posts' filters, so they look alike: a list of buttons
+// instead of a <select>, since options can't hold pictures. choices: [{ id, label, face?, count? }]; face()
+// returns a picture to show before the label, count a number shown after it. title: the button reads
+// "Title: label". className is added to the wrapper (styles.css: .account-picker.filter is the pill).
+export function dropdown(choices, value, onPick, { title = '', className = '' } = {}) {
   const button = el('button', { type: 'button', className: 'account-button', ariaHasPopup: 'listbox', ariaExpanded: 'false' });
-  const list = el('div', { className: 'account-list', role: 'listbox', hidden: true });
-  const wrap = el('div', { className: 'account-picker' }, button, list);
-  let current = accounts.find((a) => a.id === String(value)) ?? accounts[0];
+  const list = el('div', { className: 'account-list', role: 'listbox', hidden: true, ...(title && { ariaLabel: title }) });
+  const wrap = el('div', { className: `account-picker${className ? ` ${className}` : ''}` }, button, list);
+  const face = (c) => c?.face?.() ?? '';
+  let current = choices.find((c) => c.id === value) ?? choices[0];
 
   const outside = (event) => { if (!wrap.contains(event.target)) close(); };
   const close = () => {
@@ -135,9 +143,11 @@ export function accountPicker(platform, value, onPick) {
     document.removeEventListener('pointerdown', outside);
   };
   const draw = () => {
-    button.replaceChildren(face(current), el('span', { textContent: current?.label ?? '' }), el('span', { className: 'caret', textContent: '▾', ariaHidden: 'true' }));
-    list.replaceChildren(...accounts.map((a) => {
-      const option = el('button', { type: 'button', className: 'account-option', role: 'option' }, face(a), el('span', { textContent: a.label }));
+    const shown = title ? `${title}: ${current?.label ?? ''}` : current?.label ?? '';
+    button.replaceChildren(face(current), el('span', { textContent: shown }), el('span', { className: 'caret', textContent: '▾', ariaHidden: 'true' }));
+    list.replaceChildren(...choices.map((a) => {
+      const option = el('button', { type: 'button', className: 'account-option', role: 'option' }, face(a), el('span', { textContent: a.label }),
+        ...(a.count != null ? [el('span', { className: 'option-count', textContent: String(a.count) })] : []));
       option.setAttribute('aria-selected', String(a === current));
       option.addEventListener('click', () => {
         current = a;

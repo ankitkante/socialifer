@@ -1,14 +1,16 @@
-// The list of posts on the phone, newest first, with where each one is: draft, ready, on the laptop, finished.
-// Above them, posts from the web page that are waiting on the laptop (from its last schedule).
-// Long press selects posts to delete (one or several) or, for one post, to duplicate; the round ＋ button starts a new post.
+// Every post: the phone's own (draft, ready, on the laptop, finished) and the laptop's others (from the web page,
+// or from another copy of the app), from its last schedule, so they show offline too. Filter pills as on the web
+// page's Posts (status, and where it was written: a filter each, as Gmail and Drive do), plus Drafts, which stay on the phone they were written on.
+// Long press selects the phone's own posts to delete (one or several) or, for one post, to duplicate; the laptop's
+// others open their details, as in Calendar. The round ＋ button starts a new post.
 import { useEffect, useState } from 'react';
 import { BackHandler, Pressable, SectionList, StyleSheet, View } from 'react-native';
-import { Checkbox, FAB, IconButton } from 'react-native-paper';
+import { Checkbox, Chip, FAB, IconButton, Menu } from 'react-native-paper';
 import { Button, Screen, colors, Text, useToast } from './ui';
 import { tunnelProblem } from './status';
-import Logo, { BrandMark } from './Logo';
+import { BrandMark, PostLogo } from './Logo';
 import { needsFinishing } from './Substack';
-import { PostCard, PostSheet } from './Calendar';
+import { PostSheet, snippet, statusOf } from './Calendar';
 import { whenLabel } from './When';
 import { canDeleteState, copyPost, deleteByHand } from './store';
 import { log, short } from './log';
@@ -37,13 +39,65 @@ function statusLine(post, live) {
   return `Finished · ${ok} posted${failed ? `, ${failed} failed` : ''}${needsFinishing(post) ? ' · Finish by hand' : ''}`;
 }
 
-// Sections as in the Scheduling mockup's Posts tab (Drafts, Waiting, Finished), plus Cancelled.
+// A laptop post that isn't on this phone: its status as Calendar says it, and where it came from.
+function laptopLine(p) {
+  const status = statusOf(p);
+  const time = Number.isFinite(p.postedAt ?? p.at) ? `${whenLabel(p.postedAt ?? p.at)} · ` : '';
+  return `${time}${status.text}${p.source === 'web' ? ' · from the web page' : ''}`;
+}
+
+// Sections as in the Scheduling mockup's Posts tab (Drafts, Waiting, Finished), plus Cancelled; they're also the
+// status pills. Phone states: draft, ready, sending, handed, done, cancelled; the laptop's: receiving, waiting,
+// posting, done, unknown, cancelled. Ready posts (not sent yet) count as Waiting.
 const SECTIONS = [
-  ['Drafts', (p) => p.state === 'draft'],
-  ['Waiting', (p) => p.state === 'ready' || p.state === 'sending' || p.state === 'handed'],
-  ['Finished', (p) => p.state === 'done'],
-  ['Cancelled', (p) => p.state === 'cancelled'],
+  ['drafts', 'Drafts', (p) => p.state === 'draft'],
+  ['waiting', 'Waiting', (p) => ['ready', 'sending', 'handed', 'receiving', 'waiting', 'posting'].includes(p.state)],
+  ['finished', 'Finished', (p) => p.state === 'done' || p.state === 'unknown'],
+  ['cancelled', 'Cancelled', (p) => p.state === 'cancelled'],
 ];
+const SOURCES = [
+  ['all', 'All', () => true],
+  ['web', 'Web page', (p) => p.source === 'web'],
+  ['phone', 'App', (p) => p.source !== 'web'],
+];
+// When a post goes or went out, for the order within a section: waiting soonest first, the rest newest first.
+const timeOfItem = (p) => (p.fromLaptop ? p.postedAt ?? p.at : p.finishedAt ?? p.at ?? p.when?.at ?? p.updatedAt ?? p.createdAt) ?? 0;
+
+// A filter: Paper's filter chip, "Status: All", selected (with its tick) while it narrows the list, opening
+// Paper's Menu in the app's theme, each choice with how many posts it has.
+function FilterMenu({ title, list, current, onPick, count }) {
+  const [open, setOpen] = useState(false);
+  const label = list.find(([id]) => id === current)?.[1];
+  return (
+    <Menu
+      visible={open}
+      onDismiss={() => setOpen(false)}
+      anchorPosition="bottom"
+      anchor={(
+        <Chip
+          mode="outlined"
+          selected={current !== 'all'}
+          showSelectedOverlay
+          onPress={() => setOpen(true)}
+          closeIcon="menu-down"
+          onClose={() => setOpen(true)}
+          accessibilityLabel={`${title}: ${label}`}
+        >
+          {title}: {label}
+        </Chip>
+      )}
+    >
+      {list.map(([id, name]) => (
+        <Menu.Item
+          key={id}
+          title={id === 'all' ? name : `${name} · ${count(id)}`}
+          trailingIcon={id === current ? 'check' : undefined}
+          onPress={() => { setOpen(false); onPick(id); }}
+        />
+      ))}
+    </Menu>
+  );
+}
 
 // onAct(post, 'delete'): deletes a post the laptop has, everywhere.
 export default function Posts({ posts, live, platforms, connection, schedule, act, onAct, onOpen, onNew, onPair, onPairNow, onChange }) {
@@ -51,7 +105,12 @@ export default function Posts({ posts, live, platforms, connection, schedule, ac
   const [openId, setOpenId] = useState(null);
   const [selected, setSelected] = useState(null); // null, or the ids picked for deleting
   const toast = useToast();
-  const fromWeb = (schedule?.posts ?? []).filter((p) => p.source === 'web' && (p.state === 'waiting' || p.state === 'posting')).sort((a, b) => a.at - b.at);
+  const [status, setStatus] = useState('all');
+  const [source, setSource] = useState('all');
+  // The laptop's posts this phone doesn't have: not its own (matched by sendId), nor its own not sent yet.
+  const mine = new Set(posts.map((p) => p.sendId).filter(Boolean));
+  const others = (schedule?.posts ?? []).filter((p) => !p.onPhone && !mine.has(p.id)).map((p) => ({ ...p, fromLaptop: true }));
+  const everything = [...posts, ...others];
   const open = (schedule?.posts ?? []).find((p) => p.id === openId);
   const selecting = selected !== null;
 
@@ -95,7 +154,17 @@ export default function Posts({ posts, live, platforms, connection, schedule, ac
       ? `Deleted ${gone}. ${kept} couldn't be deleted now: ${connection.state === 'connected' ? 'still being sent' : 'connect to the laptop to delete posts it has'}.`
       : `Deleted ${gone} post${gone > 1 ? 's' : ''}.`);
   };
-  const sections = SECTIONS.map(([title, test]) => ({ title, data: posts.filter(test) })).filter((section) => section.data.length);
+  const statusPills = [['all', 'All'], ...SECTIONS];
+  const testOf = (list, id) => (id === 'all' ? () => true : list.find(([key]) => key === id)[2]);
+  const bySource = testOf(SOURCES, source);
+  const byStatus = testOf(SECTIONS, status);
+  const sections = SECTIONS
+    .map(([id, title, test]) => {
+      const data = everything.filter((p) => test(p) && byStatus(p) && bySource(p));
+      data.sort(id === 'waiting' ? (a, b) => timeOfItem(a) - timeOfItem(b) : id === 'drafts' ? () => 0 : (a, b) => timeOfItem(b) - timeOfItem(a));
+      return { title, data };
+    })
+    .filter((section) => section.data.length);
 
   return (
     <Screen>
@@ -138,20 +207,42 @@ export default function Posts({ posts, live, platforms, connection, schedule, ac
         stickySectionHeadersEnabled={false}
         renderSectionHeader={({ section }) => <Text style={styles.group}>{section.title.toUpperCase()} · {section.data.length}</Text>}
         contentContainerStyle={{ paddingTop: 8, paddingBottom: 96 }}
-        ListEmptyComponent={(
+        ListEmptyComponent={everything.length ? <Text style={[styles.empty, { marginTop: 24 }]}>Nothing here.</Text> : (
           <View style={styles.emptyBox}>
             <BrandMark size={56} />
             <Text style={styles.empty}>No posts yet. Tap ＋ to write one.</Text>
           </View>
         )}
-        ListHeaderComponent={fromWeb.length ? (
-          <View style={styles.fromWeb}>
-            <Text style={styles.section}>Waiting on the laptop, from the web page</Text>
-            {fromWeb.map((p) => <PostCard key={p.id} p={p} withDay onPress={() => setOpenId(p.id)} />)}
-            <Text style={styles.section}>On this phone</Text>
+        ListHeaderComponent={everything.length ? (
+          <View style={{ gap: 8 }}>
+            <View style={styles.pills}>
+              <FilterMenu title="Status" list={statusPills} current={status} onPick={setStatus} count={(id) => everything.filter((p) => testOf(SECTIONS, id)(p) && bySource(p)).length} />
+              <FilterMenu title="From" list={SOURCES} current={source} onPick={setSource} count={(id) => everything.filter((p) => testOf(SOURCES, id)(p) && byStatus(p)).length} />
+            </View>
+            {/* Offline, the laptop's posts are as of its last schedule. */}
+            {others.length > 0 && connection.state !== 'connected' && schedule?.at
+              ? <Text style={styles.status}>Laptop not connected · its posts as of {whenLabel(schedule.at)}</Text>
+              : null}
           </View>
         ) : null}
         renderItem={({ item }) => {
+          if (item.fromLaptop) {
+            return (
+              <Pressable style={styles.row} onPress={() => (selecting ? null : setOpenId(item.id))}>
+                <View style={{ flex: 1, gap: 4 }}>
+                  <View style={styles.logos}>
+                    {item.platforms.map((id) => {
+                      const failed = item.state === 'done' && (item.results ?? []).some((r) => r.id === id && !r.ok);
+                      const name = platforms.find((p) => p.id === id)?.name ?? id;
+                      return <PostLogo key={id} id={id} platforms={platforms} options={item.options?.[id]} name={failed ? `${name}: failed` : name} color={failed ? colors.line : undefined} />;
+                    })}
+                  </View>
+                  <Text style={styles.text} numberOfLines={2}>{snippet(item)}</Text>
+                  <Text style={[styles.status, statusOf(item).tone === 'fail' && { color: colors.danger }]}>{laptopLine(item)}</Text>
+                </View>
+              </Pressable>
+            );
+          }
           const on = selected?.includes(item.id);
           return (
             <Pressable
@@ -168,7 +259,7 @@ export default function Posts({ posts, live, platforms, connection, schedule, ac
                     // A platform that failed is greyed; the status line below says how many.
                     const failed = item.state === 'done' && (item.results ?? []).some((r) => r.id === id && !r.ok);
                     const name = platforms.find((p) => p.id === id)?.name ?? id;
-                    return <Logo key={id} id={id} size={16} name={failed ? `${name}: failed` : name} color={failed ? colors.line : undefined} />;
+                    return <PostLogo key={id} id={id} platforms={platforms} options={item.options?.[id]} name={failed ? `${name}: failed` : name} color={failed ? colors.line : undefined} />;
                   })}
                 </View>
                 <Text style={styles.text} numberOfLines={2}>{item.text.trim() || (item.media.length ? `${item.media.length} file${item.media.length > 1 ? 's' : ''}` : '(empty)')}</Text>
@@ -205,8 +296,8 @@ const styles = StyleSheet.create({
   logos: { flexDirection: 'row', gap: 8 },
   text: { fontSize: 15, color: colors.text },
   status: { fontSize: 13, color: colors.muted },
-  fromWeb: { gap: 8, paddingBottom: 8 },
-  section: { fontSize: 13, fontWeight: '700', color: colors.text, marginTop: 4 },
+  pills: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+
   group: { fontSize: 12, fontWeight: '700', color: colors.muted, letterSpacing: 0.5, paddingTop: 16, paddingBottom: 4 },
   fab: { position: 'absolute', right: 16, bottom: 16, backgroundColor: colors.accent },
 });
