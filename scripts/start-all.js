@@ -5,6 +5,17 @@ import { fileURLToPath } from 'node:url';
 import { startTunnel } from './tunnel.js';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
+
+// Both logs share one terminal, so a box marks where each section starts.
+const BANNER_WIDTH = 50;
+function banner(text) {
+  const line = '─'.repeat(BANNER_WIDTH);
+  const left = Math.floor((BANNER_WIDTH - text.length) / 2);
+  const inner = ' '.repeat(left) + text + ' '.repeat(BANNER_WIDTH - text.length - left);
+  console.log(`\n┌${line}┐\n│${inner}│\n└${line}┘\n`);
+}
+
+banner('Starting tunnel');
 const { child: tunnel, address } = startTunnel();
 let server = null;
 
@@ -14,10 +25,12 @@ tunnel.on('exit', (code) => {
 });
 
 try {
-  const { url, error } = await address;
+  const { url, changed, error } = await address;
+  if (changed) banner('Updated tunnel host');
   console.log(error
-    ? `\nTunnel ready at ${url}, but .env couldn't be updated (${error.message}). Starting the server with it anyway; set TUNNEL_URL in .env by hand for next time.\n`
-    : `\nTunnel ready at ${url}. Starting the server.\n`);
+    ? `\nTunnel ready at ${url}, but .env couldn't be updated (${error.message}). Starting the server with it anyway; set TUNNEL_URL in .env by hand for next time.`
+    : `\nTunnel ready at ${url}.`);
+  banner('Starting server');
   // --env-file never overrides a variable that's already set, and this process loaded the old TUNNEL_URL from
   // .env, so the new address is passed explicitly.
   server = spawn(process.execPath, ['--env-file-if-exists=.env', 'server.js'], {
