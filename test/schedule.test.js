@@ -17,20 +17,20 @@ test('text posts go at once when nothing is close, in posting hours', () => {
   assert.equal(nextFreeTime([], 'text', at(19, 23, 30), ['x']), at(20, 9));
 });
 
-test('text posts are kept 1 hour apart', () => {
+test('text posts are kept 3 hours apart', () => {
   const taken = [{ at: at(19, 13), kind: 'text', platforms: ['bluesky'] }];
-  assert.equal(nextFreeTime(taken, 'text', at(19, 13, 20), ['x']), at(19, 14));
-  assert.equal(nextFreeTime(taken, 'text', at(19, 12, 30), ['x']), at(19, 14));
-  assert.equal(nextFreeTime(taken, 'text', at(19, 14), ['x']), at(19, 14));
+  assert.equal(nextFreeTime(taken, 'text', at(19, 13, 20), ['x']), at(19, 16));
+  assert.equal(nextFreeTime(taken, 'text', at(19, 12, 30), ['x']), at(19, 16));
+  assert.equal(nextFreeTime(taken, 'text', at(19, 16), ['x']), at(19, 16));
 });
 
-test('twenty text posts fill the day hour by hour, the rest go the next morning', () => {
+test('twenty text posts fill the day every 3 hours, the rest go the next mornings', () => {
   const taken = [];
   for (let i = 0; i < 20; i++) taken.push({ at: nextFreeTime(taken, 'text', at(19, 9), ['x']), kind: 'text', platforms: ['x'] });
   assert.equal(taken[0].at, at(19, 9));
-  assert.equal(taken[14].at, at(19, 23));
-  assert.equal(taken[15].at, at(20, 9));
-  assert.equal(taken[19].at, at(20, 13));
+  assert.equal(taken[4].at, at(19, 21));
+  assert.equal(taken[5].at, at(20, 9));
+  assert.equal(taken[19].at, at(22, 21));
 });
 
 test('text and image or video posts only keep apart when they share a platform', () => {
@@ -113,11 +113,12 @@ test('a text post warns near another text post, and near an image or video on th
   const taken = [{ at: at(19, 13), kind: 'text', platforms: ['bluesky'] }, { at: at(19, 16), kind: 'video', platforms: ['youtube', 'x'] }];
   const nearText = slotProblems(taken, 'text', at(19, 13, 30), at(19, 8), ['x']);
   assert.match(nearText.warnings[0], /30 minutes after the text post at 1:00 PM/);
-  assert.match(nearText.warnings.at(-1), /Text posts are kept 1 hour apart/);
-  assert.equal(nearText.nextFree, at(19, 14));
-  const nearVideo = slotProblems(taken, 'text', at(19, 15, 30), at(19, 8), ['x']);
+  assert.match(nearText.warnings.at(-1), /Text posts are kept 3 hours apart/);
+  // 4 PM is 3 hours after the text post but next to the X video, so 5 PM.
+  assert.equal(nearText.nextFree, at(19, 17));
+  const nearVideo = slotProblems(taken, 'text', at(19, 16, 30), at(19, 8), ['x']);
   assert.match(nearVideo.warnings.at(-1), /on the same platform are kept 1 hour apart/);
-  assert.deepEqual(slotProblems(taken, 'text', at(19, 15, 30), at(19, 8), ['bluesky']).warnings, []);
+  assert.deepEqual(slotProblems(taken, 'text', at(19, 16, 30), at(19, 8), ['bluesky']).warnings, []);
   assert.match(slotProblems([], 'text', at(19, 7), at(19, 6), ['x']).outside, /outside posting hours/);
 });
 
@@ -147,9 +148,9 @@ test('the day strip shows the day\'s posts and merged too-close ranges', () => {
   assert.equal(strip.posts.length, 2);
   assert.deepEqual(strip.tooClose, [{ from: at(19, 9), to: at(19, 17) }]);
   assert.equal(strip.full, false);
-  // A text post on other platforms isn't held back by them; another text post holds it 1 hour either side.
+  // A text post on other platforms isn't held back by them; another text post holds it 3 hours either side.
   assert.equal(dayStrip(taken.map((p) => ({ ...p, platforms: ['youtube'] })), 'text', at(19, 15), ['x']).tooClose.length, 0);
-  assert.deepEqual(dayStrip([{ at: at(19, 12), kind: 'text', platforms: ['x'] }], 'text', at(19, 15), ['bluesky']).tooClose, [{ from: at(19, 11), to: at(19, 13) }]);
+  assert.deepEqual(dayStrip([{ at: at(19, 13), kind: 'text', platforms: ['x'] }], 'text', at(19, 15), ['bluesky']).tooClose, [{ from: at(19, 10), to: at(19, 16) }]);
 });
 
 test('the day strip says when a kind is full that day', () => {

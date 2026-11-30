@@ -470,7 +470,7 @@ export function problemsFor(platform, text, media, options = {}) {
 // (laptop time). Image and video posts are a few hours apart whatever their kind, with a few of each kind a day.
 // Text posts keep their own, shorter gap. A text post and an image or video post only keep apart when they share
 // a platform (an X text post next to an X video), since followers see each platform separately.
-export const SCHEDULE = { startHour: 9, endHour: 23, gapHours: 4, textGapHours: 1, mixedGapHours: 1, perDay: { image: 2, video: 2 } };
+export const SCHEDULE = { startHour: 9, endHour: 23, gapHours: 4, textGapHours: 3, mixedGapHours: 1, perDay: { image: 2, video: 2 } };
 const HOUR = 60 * 60 * 1000;
 const isMedia = (kind) => kind === 'image' || kind === 'video';
 

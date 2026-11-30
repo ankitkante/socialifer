@@ -250,9 +250,12 @@ export function createQueue({ dir, publish, now = () => Date.now(), postingHours
   async function moveMissed() {
     const t = now();
     const missed = [...posts.values()].filter((p) => p.state === 'waiting' && p.at !== null && p.at < t).sort((a, b) => a.at - b.at);
+    // Missed posts not moved yet don't hold a slot: their old times are in the past and would push the others back.
+    const unmoved = new Set(missed.map((p) => p.id));
     for (const post of missed) {
       const old = post.at;
-      post.at = nextFreeTime(taken(post), post.kind, t, post.platforms);
+      unmoved.delete(post.id);
+      post.at = nextFreeTime(taken(post).filter((p) => !unmoved.has(p.id)), post.kind, t, post.platforms);
       post.moved = { from: old, at: t };
       await save(post);
       log.info(`${label(post)}: missed ${when(old)} while the laptop was off; moved to ${when(post.at)}`);

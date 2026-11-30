@@ -50,8 +50,8 @@ What has been tried live, and what's still to try. Offline checks (`npm test`) a
 
 - **Web page, writing:** Write, then Review; Back to writing; Next free time and Pick a time; the day strip (colours, clicking it picks a time), the warnings and their "next free time" link; the button's wording (Post now, Post at…, Schedule for…).
 - **Web page, after:** Schedule clears the post and shows Substack's reminder; the post in Calendar and Posts; Move, Post now, Edit (text and settings) and Cancel; a post going out at its time; Posting now still shows live progress and appears in Calendar afterwards.
-- **Rules:** text posts 1 hour apart; image and video posts 4 hours apart, 2 of each a day; an X text post an hour away from an X video, but not from a YouTube-only one; nothing between 11 PM and 9 AM.
-- **Laptop off:** stop the server past a post's time and start it again; the post moves to the next free time, and several missed text posts go an hour apart.
+- **Rules:** text posts 3 hours apart; image and video posts 4 hours apart, 2 of each a day; an X text post an hour away from an X video, but not from a YouTube-only one; nothing between 11 PM and 9 AM.
+- **Laptop off:** stop the server past a post's time and start it again; the post moves to the next free time, and several missed text posts go 3 hours apart.
 - **Storage:** posts saved in `Socialifer\posts` in the user folder; any old `queue/` posts moved there on the first start.
 - **YouTube at a picked time:** uploaded at once and public at the picked time, with no "make it public" item. Then update the private-upload note in [platforms.md](platforms.md).
 - **App:** the two steps, When (day chips, Other…, the time dialog, the strip, warnings), the tabs, a handed post showing its time, "On the laptop. It goes out…" after Post, Calendar's Move, Post now, Edit and Cancel while connected, and web-page posts listed in Posts.

@@ -245,13 +245,13 @@ test('posts missed while the laptop was off move to the next free time, never al
   await done();
 });
 
-test('missed text posts go an hour apart, the first at once', async () => {
+test('missed text posts go 3 hours apart, the first at once', async () => {
   const texts = [8, 8.1, 8.2].map((h, i) => saved({ text: `Missed ${i}`, at: at(19, 8, i * 10) }));
   const { q, posted, done } = await scheduleQueue(texts);
   const [a, b, c] = q.status(texts.map((p) => p.id));
   assert.equal(a.state, 'done');
-  assert.equal(b.at, at(19, 11));
-  assert.equal(c.at, at(19, 12));
+  assert.equal(b.at, at(19, 13));
+  assert.equal(c.at, at(19, 16));
   assert.deepEqual(posted.map((p) => p.text), ['Missed 0']);
   await done();
 });
