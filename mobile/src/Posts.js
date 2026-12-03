@@ -101,7 +101,7 @@ function FilterMenu({ title, list, current, onPick, count }) {
 
 // onAct(post, 'delete'): deletes a post the laptop has, everywhere.
 export default function Posts({ posts, live, platforms, connection, schedule, act, onAct, onOpen, onNew, onPair, onPairNow, onChange }) {
-  const tunnel = connection.state === 'connected' ? tunnelProblem(connection.status) : null;
+  const tunnel = connection.state === 'connected' ? tunnelProblem(connection.status, platforms) : null;
   const [openId, setOpenId] = useState(null);
   const [selected, setSelected] = useState(null); // null, or the ids picked for deleting
   const toast = useToast();

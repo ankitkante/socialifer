@@ -84,7 +84,7 @@ function Main() {
       }
       if (stopped) return;
       setConnection({ state: 'connected', status: hello.status ?? null });
-      const tunnel = tunnelProblem(hello.status);
+      const tunnel = tunnelProblem(hello.status, hello.platforms);
       note(`Connected to the laptop at ${pairing.host}:${pairing.port} (${hello.platforms.filter((p) => p.configured).length} platforms set up${tunnel ? `, ${tunnel}` : ''})`);
       // Kept on the phone, so the platforms and their limits are there when writing offline.
       savePlatforms(hello.platforms);
