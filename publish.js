@@ -23,7 +23,9 @@ export function describe(p) {
     // X's accounts ({ id, label, picture }); the page and the phone offer a choice when there are several.
     accounts: p.accounts?.() ?? [],
     envVars: p.envVars,
-    configured: p.isConfigured(),
+    // A paused platform (platforms/index.js) counts as not set up, so the page and the phone don't offer it.
+    configured: p.isConfigured() && !p.paused,
+    paused: p.paused ?? null,
     publicUrlReady: Boolean(publicBaseUrl()),
     canCompress,
   };
@@ -118,6 +120,7 @@ export async function publish(text, ids, media, options, subtitles = {}, onEvent
       const started = Date.now();
       let result;
       try {
+        if (p.paused) throw new ApiError(p.paused);
         if (!p.isConfigured()) throw new ApiError(`Not configured. Set ${p.envVars.join(', ')} in .env`);
         const given = options[p.id];
         const { subtitles: choice, ...own } = await withFieldMedia(p, given && typeof given === 'object' ? given : {});

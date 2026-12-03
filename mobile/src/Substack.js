@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { Linking, Modal, Share, StyleSheet, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import * as Sharing from 'expo-sharing';
-import { mediaFile } from './store';
+import { loadPlatforms, mediaFile } from './store';
 import { log, short } from './log';
 import { Button, colors, Text } from './ui';
 import { whenLabel } from './When';
@@ -28,10 +28,15 @@ const BY_HAND = [
   { name: 'Reddit', url: 'https://www.reddit.com/', share: false },
 ];
 
+// Instagram joins them while the laptop has it paused (platforms/instagram.js). Like Reddit: open the app, then
+// copy the text and add the photos and videos from the gallery there (sharing into Instagram hasn't been tried).
+const INSTAGRAM = { name: 'Instagram', url: 'https://www.instagram.com/', share: false, why: 'Instagram is paused in this app (Meta restricted the business account)' };
+const byHand = () => (loadPlatforms().some((p) => p.id === 'instagram' && p.paused) ? [...BY_HAND, INSTAGRAM] : BY_HAND);
+
 // Share text (Android's share sheet: pick the platform's app and the text is already in it, decided 2026-11-19, so
 // text posts reach Substack too), Copy text, Share for each photo, and Open (Reddit only). Videos aren't shared: Substack's app
 // isn't offered for them in the share sheet, so they're picked from the gallery inside the platform's app instead.
-function ByHandPart({ post, name, url, share: canShare }) {
+function ByHandPart({ post, name, url, share: canShare, why }) {
   // Shown in the part itself: a snackbar would sit behind the Finish by hand dialog.
   const [copied, setCopied] = useState(false);
   const media = post.mediaRemoved ? [] : post.media;
@@ -60,7 +65,7 @@ function ByHandPart({ post, name, url, share: canShare }) {
     <View style={{ gap: 8 }}>
       <Text style={styles.heading}>Post this on {name} too</Text>
       <Text style={styles.note}>
-        {name} has no way for this app to post, so {canShare ? `copy the text, or share it to ${name}'s app` : 'copy the text'}{photos.length ? ', and share the photos' : ''}.
+        {why ?? `${name} has no way for this app to post`}, so {canShare ? `copy the text, or share it to ${name}'s app` : 'copy the text'}{photos.length ? ', and share the photos' : ''}.
         {fromGallery.length ? ` Add the ${galleryWord} from your gallery inside ${name}'s app.` : ''}
       </Text>
       <View style={styles.row}>
@@ -93,7 +98,7 @@ export function FinishByHand({ post, note, onDone }) {
         </View>
       ))}
       {note ? <Text style={styles.note}>{note}</Text> : null}
-      {post.substackDone ? null : BY_HAND.map((p) => <ByHandPart key={p.name} post={post} {...p} />)}
+      {post.substackDone ? null : byHand().map((p) => <ByHandPart key={p.name} post={post} {...p} />)}
       <Button label="Done" onPress={done} />
     </View>
   );

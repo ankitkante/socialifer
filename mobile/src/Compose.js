@@ -51,6 +51,8 @@ export default function Compose({ initial, platforms, settings, schedule, connec
   const usable = platforms.filter((p) => p.configured);
   const targets = usable.filter((p) => post.platforms.includes(p.id));
   const unset = post.platforms.filter((id) => !usable.some((p) => p.id === id));
+  const pausedOf = (ids) => platforms.filter((p) => p.paused && ids.includes(p.id));
+  const notSetUp = (ids) => ids.filter((id) => !pausedOf([id]).length);
   const nameOf = (id) => platforms.find((p) => p.id === id)?.name ?? id;
   const media = metaOf(post.media);
   const checks = useMemo(() => targets.map((p) => {
@@ -70,7 +72,7 @@ export default function Compose({ initial, platforms, settings, schedule, connec
   const choice = whenChoice(kind, taken, post.when, post.platforms);
   // The Write step only needs a post and somewhere to send it; issues are fixed on Review, where the settings are.
   const writeReason = platforms.length === 0 ? 'Pair once to choose platforms'
-    : unset.length ? `${unset.map(nameOf).join(', ')} ${unset.length > 1 ? "aren't" : "isn't"} set up on your laptop`
+    : unset.length ? `${unset.map(nameOf).join(', ')} ${unset.length > 1 ? "aren't" : "isn't"} ${pausedOf(unset).length ? 'available' : 'set up on your laptop'}`
     : targets.length === 0 ? 'Select at least one platform'
     : isEmpty ? 'Write something, or add a photo or video'
     : '';
@@ -265,7 +267,7 @@ export default function Compose({ initial, platforms, settings, schedule, connec
                 disabled={!editable || (!p.configured && !on)}
                 onPress={() => toggle(p.id)}
                 accessibilityRole="switch"
-                accessibilityLabel={p.configured ? p.name : `${p.name}: not set up on your laptop`}
+                accessibilityLabel={p.configured ? p.name : `${p.name}: ${p.paused ? 'paused' : 'not set up on your laptop'}`}
                 accessibilityState={{ checked: on, disabled: !editable || (!p.configured && !on) }}
                 style={[styles.pill, on && { borderColor: brandColor(p.id), backgroundColor: `${brandColor(p.id)}17` }, !p.configured && styles.pillUnset]}
               >
@@ -276,7 +278,9 @@ export default function Compose({ initial, platforms, settings, schedule, connec
         </View>
         {unset.length ? (
           <Text style={styles.error}>
-            Not set up on your laptop: {unset.map(nameOf).join(', ')}. Tap {unset.length > 1 ? 'them' : 'it'} to remove {unset.length > 1 ? 'them' : 'it'}, or set {unset.length > 1 ? 'them' : 'it'} up in the laptop's .env.
+            {/* A paused platform (Instagram, see platforms/instagram.js) says why instead. */}
+            {pausedOf(unset).length ? `${pausedOf(unset).map((p) => p.paused).join(' ')} Tap it to remove it. ` : ''}
+            {notSetUp(unset).length ? `Not set up on your laptop: ${notSetUp(unset).map(nameOf).join(', ')}. Tap ${notSetUp(unset).length > 1 ? 'them' : 'it'} to remove ${notSetUp(unset).length > 1 ? 'them' : 'it'}, or set ${notSetUp(unset).length > 1 ? 'them' : 'it'} up in the laptop's .env.` : ''}
           </Text>
         ) : null}
 

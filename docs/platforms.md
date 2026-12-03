@@ -70,6 +70,7 @@ Every flow has been checked offline (request order and payload shapes against st
 
 ## Instagram
 
+- **Paused (2026-12-03):** Meta restricted the business portfolio on 2026-12-01 for "automation that doesn't follow our rules" (Advertising Standards, account integrity), and turned down the appeal (photo, email and phone verified) on 2026-12-03. Ads, boosting, audiences, the pixel, app SDK events and managing ad assets are blocked; posting by hand still works (a story went up). API posts still went through the same day. To avoid the restriction spreading to the account, `paused` in `platforms/instagram.js` turns Instagram off: the web page and the app don't offer it, the server refuses it, and "Finish by hand" asks to post it on Instagram by hand. Remove that line to turn it back on.
 - **Auth:** "Instagram API with Instagram Login" token (`instagram_business_basic`, `instagram_business_content_publish`) against `graph.instagram.com`. Set `INSTAGRAM_GRAPH_HOST=https://graph.facebook.com` to use a Facebook Login token instead. Requires a Business or Creator account.
 - **Flow:** `POST /{user}/media` creates a container, then the module polls `status_code` until `FINISHED` and calls `POST /{user}/media_publish`. A single image uses `image_url`. A single video is a Reel (`media_type=REELS`, `video_url`). Carousels take 2 to 10 children (`media_type=VIDEO` for video children), then a `CAROUSEL` container.
 - **Text carousels (2026-11-24):** a text-only post becomes slides (`textSlides` and `splitSlides` in `public/rules.js`): paragraphs stay together and longer ones split at sentences into about equally full 1080 × 1350 slides, at most 10, in one of 3 styles on one of 12 backgrounds (`public/slides.js`). The server draws them (`slides.js`, also behind `POST /api/slides` for the previews), saves them as uploads and posts them as a carousel, each slide's text as its alt text. The caption keeps the whole text. Story is hidden for text-only posts.
@@ -152,6 +153,7 @@ export default {
   mediaOptions?: ['thumbnail'], // option fields holding an uploaded image id; the server swaps in the file
   envVars: ['EXAMPLE_TOKEN'], // required settings; shown when unconfigured
   isConfigured: () => hasEnv(...),
+  paused?: 'Paused: …',       // switches the platform off, with why; see platforms/index.js
   async post(text, media, options) { return { url, warnings?, todo? } }, // url may be null; throw Error on failure.
                               // warnings: things that failed after the post went live (thumbnail, first comment)
                               // todo: { text, label, url }, a step left to do by hand, shown in "Finish by hand"

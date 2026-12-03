@@ -324,11 +324,13 @@ server.on('error', (err) => {
 });
 
 server.listen(PORT, HOST, async () => {
-  const ready = platforms.filter((p) => p.isConfigured()).map((p) => p.name);
+  const ready = platforms.filter((p) => p.isConfigured() && !p.paused).map((p) => p.name);
+  const paused = platforms.filter((p) => p.isConfigured() && p.paused).map((p) => p.name);
   // Marks each start in the log file, so a restart mid-post can be told apart from a hang.
   log.info(`Socialifer running at http://localhost:${PORT}`);
   console.log(`Logs are kept in ${logDir} for 6 months.`);
   console.log(ready.length ? `Configured: ${ready.join(', ')}` : 'No platforms configured yet. Copy .env.example to .env and fill in the platforms you use.');
+  if (paused.length) console.log(`Paused (post there by hand): ${paused.join(', ')}`);
   if (publicBaseUrl()) console.log(`Uploaded files are served publicly at ${publicBaseUrl()}/media/`);
   console.log(canCompress
     ? 'ffmpeg found: videos too big for a platform will be compressed to fit, and subtitles can be burned in.'

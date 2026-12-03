@@ -42,6 +42,11 @@ function waitUntilReady(containerId) {
 export default {
   id: 'instagram',
   name: 'Instagram',
+  // Meta restricted the business account on 2026-12-01 for "automation that doesn't follow our rules", and turned down
+  // the appeal on 2026-12-03. Ads and business tools are blocked; posting by hand still works. Posting through the API
+  // is stopped so the restriction doesn't spread to the account, and "Finish by hand" reminds to post it by hand.
+  // Remove this line to turn Instagram back on.
+  paused: 'Paused: Meta restricted the business account for automation. Post on Instagram by hand.',
   limit: 2200,
   media: {
     maxImages: 10,

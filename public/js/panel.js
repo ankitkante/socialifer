@@ -152,17 +152,21 @@ function showFinishByHand(text, { substack = true, files = null, todos = [] } = 
   items.replaceChildren(...todos.map((t) => el('div', { className: 'todo-part' },
     el('p', { textContent: t.text }),
     el('a', { href: t.url, target: '_blank', rel: 'noopener', textContent: t.label }))));
+  // Instagram joins them while it's paused (platforms/instagram.js).
+  const instagram = substack && state.platforms.some((p) => p.id === 'instagram' && p.paused);
   $('substack-part').hidden = !substack;
   $('reddit-part').hidden = !substack;
+  $('instagram-part').hidden = !instagram;
   if (!substack) files = null;
-  for (const id of ['substack-copy', 'reddit-copy']) $(id).replaceWith(Object.assign(copyButton('Copy text', text), { id, hidden: !text.trim() }));
+  const where = instagram ? 'Substack, Reddit and Instagram' : 'Substack and Reddit';
+  for (const id of ['substack-copy', 'reddit-copy', 'instagram-copy']) $(id).replaceWith(Object.assign(copyButton('Copy text', text), { id, hidden: !text.trim() }));
   const list = $('substack-files');
   list.hidden = !files;
   if (files) {
     const many = files.length > 1;
     list.replaceChildren(
       el('p', { textContent: files.length
-        ? `Upload ${many ? 'these videos' : 'this video'} in Substack and Reddit. ${many ? 'They\'re' : 'It\'s'} deleted from here when you click Done:`
+        ? `Upload ${many ? 'these videos' : 'this video'} in ${where}. ${many ? 'They\'re' : 'It\'s'} deleted from here when you click Done:`
         : "Couldn't save a copy of the video for Substack (the terminal says why). Upload the one you added instead." }),
       ...files.map((path) => el('div', { className: 'substack-file' }, el('code', { textContent: path }), copyButton('Copy path', path))),
     );
