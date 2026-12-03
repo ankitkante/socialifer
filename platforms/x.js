@@ -142,7 +142,9 @@ async function upload(account, m) {
   }
 
   step(`Waiting for X to process ${m.name}`);
-  let info = (await api(account, 'POST', `${UPLOAD}/${id}/finalize`)).data?.processing_info;
+  // The connection can drop the instant finalize is sent (an idle pooled socket X has closed),
+  // so it's retried like the parts; a repeat after a real finalize just fails as before.
+  let info = (await api(account, 'POST', `${UPLOAD}/${id}/finalize`, { retries: 2 })).data?.processing_info;
   await poll(async () => {
     if (!info || info.state === 'succeeded') return true;
     if (info.state === 'failed') throw new ApiError(`X could not process ${m.name}: ${info.error?.message || 'unknown error'}`);
