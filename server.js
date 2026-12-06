@@ -6,7 +6,7 @@ import { isVideo, isSubtitleLanguage, SUBTITLE_LANGUAGES_ONLY } from './public/r
 import { log, startLogFiles, cleanupLogs } from './log.js';
 import {
   saveUpload, getMedia, deleteMedia, cleanupOldMedia, serveMedia, publicBaseUrl, httpError,
-  probeDuration, burnSubtitles, deleteKept,
+  probeDuration, burnSubtitles,
 } from './media.js';
 import { checkGenerator, NOT_SET, queueJob, getJob, stopJob, watch, finished, stopLeftover, cleanupTranscripts } from './subtitler.js';
 import { canCompress, describe, publish, failureMessage } from './publish.js';
@@ -38,6 +38,7 @@ const STATIC_FILES = {
   '/rules.js': { file: 'public/rules.js', type: 'text/javascript; charset=utf-8' },
   '/fields.js': { file: 'public/fields.js', type: 'text/javascript; charset=utf-8' },
   '/slides.js': { file: 'public/slides.js', type: 'text/javascript; charset=utf-8' },
+  '/finish.js': { file: 'public/finish.js', type: 'text/javascript; charset=utf-8' },
   '/favicon.ico': { file: 'brand/favicon.ico', type: 'image/x-icon' },
   '/favicon.svg': { file: 'brand/favicon.svg', type: 'image/svg+xml' },
   '/fonts/inter-latin.woff2': { file: 'public/fonts/inter-latin.woff2', type: 'font/woff2' },
@@ -161,16 +162,6 @@ const server = http.createServer(async (req, res) => {
       return res.end();
     }
 
-    // Done in the Substack reminder: the videos saved for it are no longer needed.
-    if (req.method === 'POST' && pathname === '/api/kept/delete') {
-      requireType(req, (t) => t.startsWith('application/json'), 'Content-Type must be application/json');
-      const { files } = await readJsonBody(req);
-      if (!Array.isArray(files) || files.some((f) => typeof f !== 'string')) throw httpError(400, 'Invalid request');
-      for (const file of files) await deleteKept(file);
-      res.writeHead(204);
-      return res.end();
-    }
-
     // Burns subtitles into a video ahead of posting, so the page can play the real result. The copy is
     // cached by video and subtitles, so posting to X or Instagram afterwards reuses it.
     if (req.method === 'POST' && pathname === '/api/subtitled') {
@@ -236,16 +227,17 @@ const server = http.createServer(async (req, res) => {
       return res.end();
     }
 
-    // The slides a text-only Instagram post becomes, small, for the previews.
+    // The slides a text-only Instagram post becomes: small for the previews, full size (full: true) to download.
     if (req.method === 'POST' && pathname === '/api/slides') {
       requireType(req, (t) => t.startsWith('application/json'), 'Content-Type must be application/json');
-      const { text = '', style, background } = await readJsonBody(req);
-      return sendJson(res, 200, { slides: await previewSlides(String(text), style, background) });
+      const { text = '', style, background, full = false } = await readJsonBody(req);
+      return sendJson(res, 200, { slides: await previewSlides(String(text), style, background, { full: full === true }) });
     }
 
     if (req.method === 'POST' && pathname === '/api/post') {
       requireType(req, (t) => t.startsWith('application/json'), 'Content-Type must be application/json');
-      const { text = '', platforms: ids, media: mediaIds = [], options = {}, subtitles: givenSubtitles = null } = await readJsonBody(req);
+      // retryOf: the saved post whose failed platforms this retries (Retry on the results), so it's updated, not saved again.
+      const { text = '', platforms: ids, media: mediaIds = [], options = {}, subtitles: givenSubtitles = null, retryOf = null } = await readJsonBody(req);
       if (typeof text !== 'string' || !Array.isArray(mediaIds) || typeof options !== 'object' || !options) {
         throw httpError(400, 'Invalid request');
       }
@@ -274,12 +266,25 @@ const server = http.createServer(async (req, res) => {
         if (!res.writableEnded) res.write(`${JSON.stringify(event)}\n`);
       };
       const postedAt = Date.now();
-      const results = await publish(text.trim(), ids, media, options, subtitles, send, { keepVideos: true });
-      // Kept for the Calendar, and so later posts are spaced from this one; saved before 'done', since the
-      // page loads the schedule again then.
-      await queue.record({ text: text.trim(), platforms: ids, media, options, results, postedAt })
-        .catch((err) => log.warn(`Couldn't save the post for the Calendar: ${err.message}`));
-      send({ type: 'done', results });
+      // The videos saved for posting by hand (publish's 'substack' event), kept with the post's Finish by hand list.
+      let kept = [];
+      const results = await publish(text.trim(), ids, media, options, subtitles, (event) => {
+        if (event.type === 'substack') kept = event.files;
+        send(event);
+      }, { keepVideos: true });
+      // Kept for the Calendar, Posts and Finish by hand, and so later posts are spaced from this one; saved before
+      // 'done', since the page loads the schedule again then and opens Finish by hand from it.
+      let saved = null;
+      try {
+        if (typeof retryOf === 'string') {
+          saved = await queue.recordRetry(retryOf, { results, kept });
+          if (!saved) log.warn(`The retry's post (${retryOf.slice(0, 8)}) wasn't found or isn't finished, so the retry is saved as a new post.`);
+        }
+        saved ??= await queue.record({ text: text.trim(), platforms: ids, media, options, results, postedAt, kept });
+      } catch (err) {
+        log.warn(`Couldn't save the post for the Calendar: ${err.message}`);
+      }
+      send({ type: 'done', results, post: saved?.id ?? null });
       return res.end();
     }
 
@@ -294,8 +299,9 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 201, await queue.createFromUploads(await readJsonBody(req)));
     }
 
-    // Changing a waiting post: move it, cancel it, post it now, or edit its text and settings; or delete any post for good.
-    const scheduled = /^\/api\/schedule\/([a-f0-9]{32})(\/move|\/cancel|\/now|\/delete)?$/.exec(pathname);
+    // Changing a waiting post: move it, cancel it, post it now, or edit its text and settings; or delete any post for
+    // good. /finish marks Finish by hand's cards on any web post: { marks: { [card]: 'posted' | 'skipped' | null } }.
+    const scheduled = /^\/api\/schedule\/([a-f0-9]{32})(\/move|\/cancel|\/now|\/delete|\/finish)?$/.exec(pathname);
     if (scheduled && (req.method === 'POST' || req.method === 'PUT')) {
       requireType(req, (t) => t.startsWith('application/json'), 'Content-Type must be application/json');
       const [, id, action] = scheduled;
@@ -305,6 +311,7 @@ const server = http.createServer(async (req, res) => {
       if (req.method === 'POST' && action === '/cancel') return sendJson(res, 200, await queue.cancel(id));
       if (req.method === 'POST' && action === '/now') return sendJson(res, 200, await queue.postNow(id));
       if (req.method === 'POST' && action === '/delete') return sendJson(res, 200, await queue.deleteForever(id));
+      if (req.method === 'POST' && action === '/finish') return sendJson(res, 200, { post: await queue.mark(id, body?.marks) });
     }
 
     sendJson(res, 404, { error: 'Not found' });

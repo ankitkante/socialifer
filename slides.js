@@ -173,10 +173,11 @@ export async function renderSlides(text, styleId, backgroundId, { width = SLIDE_
   return Promise.all(parts.slice(0, max).map((part, i) => drawSlide(part, i, parts.length, styleId, backgroundId, width).encode('jpeg', quality)));
 }
 
-// Half-size slides as data: URLs, for the page's and the phone's previews. Past Instagram's 10 there's nothing to
-// show (the post is blocked), so at most 10 are drawn.
-export async function previewSlides(text, styleId, backgroundId) {
-  const images = await renderSlides(text, styleId, backgroundId, { width: SLIDE_WIDTH / 2, quality: 82, max: 10 });
+// Slides as data: URLs: half size for the page's and the phone's previews, full size (full: true) for posting them
+// on Instagram by hand (Finish by hand's Download slides and Save to gallery). Instagram takes 10 at most, so at
+// most 10 are drawn.
+export async function previewSlides(text, styleId, backgroundId, { full = false } = {}) {
+  const images = await renderSlides(text, styleId, backgroundId, full ? { max: 10 } : { width: SLIDE_WIDTH / 2, quality: 82, max: 10 });
   return images.map((jpeg) => `data:image/jpeg;base64,${jpeg.toString('base64')}`);
 }
 

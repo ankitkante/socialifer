@@ -68,6 +68,7 @@ test('serves the page, the shared rules and the platform list', async () => {
   assert.equal((await fetch(`${base}/rules.js`)).status, 200);
   assert.equal((await fetch(`${base}/fields.js`)).status, 200);
   assert.equal((await fetch(`${base}/slides.js`)).status, 200);
+  assert.equal((await fetch(`${base}/finish.js`)).status, 200);
   const platforms = await (await fetch(`${base}/api/platforms`)).json();
   assert.ok(platforms.length >= 9);
   assert.ok(platforms.every((p) => p.configured === false && Array.isArray(p.envVars) && p.media));
@@ -95,6 +96,21 @@ test('draws the slides of a text-only post for the preview', async () => {
   assert.equal(res.status, 200);
   assert.equal(slides.length, 2);
   assert.ok(slides.every((s) => s.startsWith('data:image/jpeg;base64,')));
+});
+
+test('draws full-size slides to download for posting on Instagram by hand', async () => {
+  const draw = async (full) => (await (await fetch(`${base}/api/slides`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ text: 'One sentence.', style: 'centred', background: 'paper', full }),
+  })).json()).slides[0];
+  // A JPEG's width is in its SOF0 marker (FF C0), two bytes after the height.
+  const width = (src) => {
+    const jpeg = Buffer.from(src.split(',')[1], 'base64');
+    const sof = jpeg.indexOf(Buffer.from([0xff, 0xc0]));
+    return jpeg.readUInt16BE(sof + 7);
+  };
+  assert.equal(width(await draw(true)), 1080);
+  assert.equal(width(await draw(false)), 540);
 });
 
 test('uploads, serves (with ranges and through a tunnel) and deletes media', async () => {
@@ -295,4 +311,39 @@ test('a post sent straight from the page is kept for the Calendar', async () => 
     await new Promise((resolve) => setTimeout(resolve, 20));
   }
   assert.fail('the post was not kept');
+});
+
+test('a post from the page gets a Finish by hand list; Retry updates the same post', async () => {
+  const sent = await events(await post({ text: 'By hand too', platforms: ['x', 'bluesky'] }));
+  const id = sent.at(-1).post;
+  assert.match(id, /^[a-f0-9]{32}$/);
+  const find = async () => (await (await fetch(`${base}/api/schedule`)).json()).posts.find((p) => p.id === id);
+  // Instagram is paused, so it's posted by hand with Substack and Reddit.
+  assert.deepEqual((await find()).finish.cards, ['instagram', 'substack', 'reddit']);
+
+  // Retrying X is the same post: no second one is saved, and its result is replaced.
+  const retried = await events(await post({ text: 'By hand too', platforms: ['x'], retryOf: id }));
+  assert.equal(retried.at(-1).post, id);
+  const { posts } = await (await fetch(`${base}/api/schedule`)).json();
+  assert.equal(posts.filter((p) => p.text === 'By hand too').length, 1);
+  assert.deepEqual((await find()).results.map((r) => r.id).sort(), ['bluesky', 'x']);
+
+  const mark = (marks, type = 'application/json') => fetch(`${base}/api/schedule/${id}/finish`, {
+    method: 'POST', headers: { 'Content-Type': type }, body: JSON.stringify({ marks }),
+  });
+  assert.equal((await mark({ substack: 'posted' }, 'text/plain')).status, 415);
+  assert.equal((await mark({ youtube: 'posted' })).status, 400);
+  assert.equal((await mark({ substack: 'maybe' })).status, 400);
+  const marked = (await (await mark({ substack: 'posted', reddit: 'skipped' })).json()).post;
+  assert.deepEqual(marked.finish.marks, { substack: 'posted', reddit: 'skipped' });
+  const undone = (await (await mark({ reddit: null })).json()).post;
+  assert.deepEqual(undone.finish.marks, { substack: 'posted' });
+});
+
+test('a scheduled post gets a Finish by hand list too', async () => {
+  const later = Date.now() + 2 * 24 * 60 * 60 * 1000;
+  const at = new Date(later).setHours(12, 0, 0, 0);
+  const created = await (await json('POST', '/api/schedule', { text: 'Scheduled by hand', platforms: ['x'], when: 'picked', at })).json();
+  assert.deepEqual(created.finish, { cards: ['instagram', 'substack', 'reddit'], marks: {}, kept: [] });
+  await json('POST', `/api/schedule/${created.id}/delete`, {});
 });

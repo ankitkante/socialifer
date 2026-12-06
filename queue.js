@@ -14,7 +14,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import crypto from 'node:crypto';
 import { platforms } from './platforms/index.js';
 import { isVideo, isSubtitleLanguage, postKind, nextFreeTime, outsideHours, problemsFor, formatTime, formatDay, isoTime } from './public/rules.js';
-import { EXTENSIONS, MAX_UPLOAD_BYTES, httpError, importFile, getMedia, deleteMedia, probeDuration } from './media.js';
+import { EXTENSIONS, MAX_UPLOAD_BYTES, httpError, importFile, getMedia, deleteMedia, probeDuration, deleteKept } from './media.js';
+import { byHandIds, finishCards, MARKS } from './public/finish.js';
 import { describe } from './publish.js';
 import { log } from './log.js';
 
@@ -127,6 +128,10 @@ function withUploadIds(options, ids) {
     id, Object.fromEntries(Object.entries(own).map(([key, value]) => [key, isFileRef(value) ? ids[value.file] : value])),
   ]));
 }
+
+// A new web post's Finish by hand checklist (public/finish.js): the by-hand platforms as they are now.
+// kept: videos saved for posting by hand (media.js keepVideo), deleted once every card is done.
+const newFinish = (kept = []) => ({ cards: byHandIds(platforms.map(describe)), marks: {}, kept });
 
 const resultFor = (id, error) => ({ id, name: platforms.find((p) => p.id === id)?.name ?? id, ok: false, url: null, warnings: [], error });
 
@@ -462,7 +467,7 @@ export function createQueue({ dir, publish, now = () => Date.now(), postingHours
     const post = {
       id: crypto.randomBytes(16).toString('hex'), source: 'web', text: text.trim(), platforms: ids, options: ownOptions,
       files, media, subtitles, ...checkWhen(body), kind: postKind(media.map((n) => files[n])),
-      state: 'receiving', received: [], results: null, createdAt: t,
+      state: 'receiving', received: [], results: null, createdAt: t, finish: newFinish(),
     };
     if (post.when === 'picked' && post.at <= t) throw bad('That time has passed. Pick a later time.');
     if (post.when === 'picked') refuseOutsideHours(post.at);
@@ -489,7 +494,8 @@ export function createQueue({ dir, publish, now = () => Date.now(), postingHours
   }
 
   // A post that went out straight from the page (POST /api/post), kept for the Calendar and the slot rules.
-  async function record({ text, platforms: ids, media, options, results, postedAt }) {
+  // kept: the videos saved for posting by hand.
+  async function record({ text, platforms: ids, media, options, results, postedAt, kept = [] }) {
     const post = {
       id: crypto.randomBytes(16).toString('hex'), source: 'web', text, platforms: ids,
       options: Object.fromEntries(Object.entries(options ?? {}).map(([id, own]) => [id, Object.fromEntries(
@@ -498,11 +504,50 @@ export function createQueue({ dir, publish, now = () => Date.now(), postingHours
       files: media.map((m) => ({ name: m.name, type: m.type, size: m.size, duration: m.duration ?? null })),
       media: media.map((_, n) => n), subtitles: {}, when: 'now', at: postedAt, postedAt,
       kind: postKind(media), state: 'done', received: [], results, createdAt: postedAt, finishedAt: now(), filesRemoved: true,
+      finish: newFinish(kept),
     };
     await mkdir(folder(post.id), { recursive: true });
     await save(post);
     posts.set(post.id, post);
     log.info(timing(post));
+    return summary(post);
+  }
+
+  // The page's Retry of the platforms that failed: the same post, so its results are updated rather than a new
+  // post saved. Returns null when the post isn't there any more (deleted meanwhile), so a new one is saved instead.
+  async function recordRetry(id, { results, kept = [] }) {
+    const post = ID_RE.test(id) ? posts.get(id) : null;
+    if (!post || post.source !== 'web' || post.state !== 'done') return null;
+    const ids = results.map((r) => r.id);
+    post.results = [...(post.results ?? []).filter((r) => !ids.includes(r.id)), ...results];
+    if (post.finish && kept.length) post.finish.kept = [...(post.finish.kept ?? []), ...kept];
+    post.finishedAt = now();
+    await save(post);
+    log.info(`${label(post)}: retried ${results.map((r) => `${r.name} ${r.ok ? 'posted' : 'failed'}`).join(', ')}`);
+    return summary(post);
+  }
+
+  // Finish by hand: marks: { [card id]: 'posted' | 'skipped' | null }, null to undo. Once every card has a mark,
+  // the videos kept for posting by hand are deleted.
+  async function mark(id, marks) {
+    const post = find(id);
+    if (!post.finish) throw httpError(400, 'This post has no Finish by hand list.');
+    if (!isPlainObject(marks)) throw httpError(400, 'Invalid request');
+    const ids = new Set(finishCards(post).map((c) => c.id));
+    for (const [card, value] of Object.entries(marks)) {
+      if (!ids.has(card) || (value !== null && !MARKS.includes(value))) throw httpError(400, 'Invalid request');
+    }
+    for (const [card, value] of Object.entries(marks)) {
+      if (value === null) delete post.finish.marks[card];
+      else post.finish.marks[card] = value;
+    }
+    const left = finishCards(post).filter((c) => !c.mark);
+    if (!left.length && post.finish.kept?.length) {
+      for (const file of post.finish.kept) await deleteKept(file);
+      post.finish.kept = [];
+    }
+    await save(post);
+    log.info(`${label(post)}: finish by hand: ${Object.entries(marks).map(([card, value]) => `${card} ${value ?? 'undone'}`).join(', ')}${left.length ? '' : ' (all done)'}`);
     return summary(post);
   }
 
@@ -737,7 +782,7 @@ export function createQueue({ dir, publish, now = () => Date.now(), postingHours
   }
 
   return {
-    load, cleanup, create, receiveFile, ready, status, remove, createFromUploads, record, move, postNow, edit, cancel,
+    load, cleanup, create, receiveFile, ready, status, remove, createFromUploads, record, recordRetry, mark, move, postNow, edit, cancel,
     deleteForever, list, deletedIds, taken: () => taken(), stop, idle: () => !running,
   };
 }

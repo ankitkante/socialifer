@@ -93,8 +93,9 @@ export async function importFile(path, type, name) {
   return meta;
 }
 
-// Videos saved for posting on Substack by hand go in the user's Videos folder, outside uploads/ so the
-// 24-hour cleanup can't delete one before it's uploaded. They're deleted when the reminder's Done is clicked.
+// Videos saved for posting by hand (Substack, Reddit, Instagram while paused) go in the user's Videos folder,
+// outside uploads/ so the 24-hour cleanup can't delete one before it's uploaded. They're deleted once every card
+// of the post's Finish by hand list is marked (queue.js mark).
 export const KEPT_DIR = join(homedir(), 'Videos', 'Socialifer');
 
 // Copies a video there under its own name (with (2), (3)… when taken) and returns the full path.
@@ -114,13 +115,13 @@ export async function keepVideo(m) {
   }
 }
 
-// Deletes one of those copies. Only a file directly inside KEPT_DIR is touched, whatever path the page sends.
+// Deletes one of those copies. Only a file directly inside KEPT_DIR is touched, whatever path was saved.
 export async function deleteKept(path) {
   const name = basename(path);
   if (resolve(KEPT_DIR, name) !== resolve(path) || !name || name.startsWith('.')) return;
   try {
     await rm(join(KEPT_DIR, name), { force: true });
-    log.info(`Deleted ${name} from ${KEPT_DIR} (Substack done)`);
+    log.info(`Deleted ${name} from ${KEPT_DIR} (Finish by hand done)`);
   } catch (err) {
     // Windows refuses while another program has the file open; it stays for the user to delete.
     log.warn(`Couldn't delete ${join(KEPT_DIR, name)}: ${err.message}. Delete it by hand.`);

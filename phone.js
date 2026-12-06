@@ -165,10 +165,11 @@ export function createPhoneServer(key, queue) {
         res.writeHead(204);
         return res.end();
       }
-      // The slides a text-only Instagram post becomes, for the app's preview (the same drawing as the page's).
+      // The slides a text-only Instagram post becomes, for the app's preview (the same drawing as the page's), or
+      // full size (full: true) for Finish by hand's Save to gallery.
       if (req.method === 'POST' && pathname === '/app/slides') {
-        const { text = '', style, background } = parseJson(raw) ?? {};
-        return sendJson(res, 200, { slides: await previewSlides(String(text), style, background) });
+        const { text = '', style, background, full = false } = parseJson(raw) ?? {};
+        return sendJson(res, 200, { slides: await previewSlides(String(text), style, background, { full: full === true }) });
       }
       if (req.method === 'GET' && pathname === '/app/posts') {
         const ids = (searchParams.get('ids') ?? '').split(',').filter(Boolean).slice(0, 100);
