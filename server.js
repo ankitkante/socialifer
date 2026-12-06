@@ -14,6 +14,7 @@ import { startPhoneServer } from './phone.js';
 import { createQueue, moveOldPosts, postsDir, postsUrl } from './queue.js';
 import { laptopStatus } from './status.js';
 import { previewSlides } from './slides.js';
+import { BY_HAND } from './public/finish.js';
 
 const logDir = startLogFiles();
 const PORT = Number(process.env.PORT) || 3000;
@@ -122,9 +123,9 @@ const server = http.createServer(async (req, res) => {
       return res.end(body);
     }
 
-    // Platform logos from Simple Icons (CC0), one per platform id.
+    // Platform logos from Simple Icons (CC0), one per platform id, and for the platforms posted by hand (Finish by hand).
     const icon = /^\/icons\/([a-z]+)\.svg$/.exec(pathname);
-    if (req.method === 'GET' && icon && platforms.some((p) => p.id === icon[1])) {
+    if (req.method === 'GET' && icon && [...platforms, ...BY_HAND].some((p) => p.id === icon[1])) {
       const body = await readFile(new URL(`public/icons/${icon[1]}.svg`, import.meta.url));
       res.writeHead(200, { 'Content-Type': 'image/svg+xml', 'Cache-Control': 'max-age=86400' });
       return res.end(body);

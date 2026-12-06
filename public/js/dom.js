@@ -12,6 +12,7 @@ export function el(tag, props = {}, ...children) {
 export const BRAND_COLORS = {
   youtube: '#FF0000', instagram: '#E4405F', linkedin: '#0A66C2', discord: '#5865F2',
   facebook: '#0866FF', bluesky: '#0285FF', mastodon: '#6364FF', telegram: '#26A5E4',
+  reddit: '#FF4500', substack: '#FF6719',
 };
 
 export function logo(id) {
