@@ -67,11 +67,20 @@ The whole feature will be re-reviewed separately; these items wait for that.
   - **Cancelled:** Delete everywhere; Duplicate for app posts only. No Uncancel (the laptop deletes its files), so Duplicate is the way to schedule it again. Laptop not connected: Delete everywhere greyed.
 - **Edit a scheduled post's settings in the app** (P · scheduling build): the app edits the text only; settings are edited on the web page.
 - **Retry a failed scheduled post** (B · scheduling build): its files are deleted after posting, so a failed platform can't be retried from Calendar. The phone's own copy still has Send again.
-- **Better "Finish by hand"** (B · idea, 2026-11-29, design first, later): today Substack's reminder shows after every post, with one Done for everything. Proposed:
-  - **By-hand platforms in "Post to":** Substack and Reddit become pills marked "by hand", so only the picked ones are reminded about.
-  - **A checklist:** one card per platform (e.g. "Reddit: Copy text · Share photo · Open Reddit ✓"), each ticked off on its own; YouTube's "make it public" joins the same list.
-  - **Progress in Posts:** "Finish by hand · 1 of 2 left" until every card is ticked.
-  - **Fill in what's possible:** Reddit gets its own title and text on Review; check whether Reddit's submit link takes a title and text, so Open Reddit lands pre-filled.
+- **Finish by hand as step 3** (B · idea 2026-11-29, designed 2026-12-07): today a dialog reminds about Substack, Reddit and Instagram after every post, with one Done for everything, and Instagram's text slides can't be made while it's paused. Design agreed in the "Instagram by hand mockup" artifact, https://claude.ai/artifact/4SrXAeVbNGGGwQibFbqT61 (private to the user):
+  - **Steps:** Write → Review → Finish by hand. One thing at a time: Post finishes first, with results as today.
+  - **After Post:** everything posted shows **Next: Finish by hand**. A failure shows **Retry** (stays on the results until it finishes) or **Continue without it**. Nothing moves on by itself.
+  - **Scheduled posts:** Schedule goes straight to step 3. Manual work happens right away, since there's no reminder for it.
+  - **No by-hand pills:** a second row of pills was dropped (the pills already get confused with the tabs). Every manual platform shows each time.
+  - **One card per platform:** ① get the content ② copy ③ open the platform, then **Mark as posted** or **Not this time**, with Undo. **Skip the rest** closes all open cards. YouTube's "make it public" joins the list.
+  - **Instagram card:** pick the slide style and background on the final text, preview, **Download slides** (web, 1080 × 1350 JPEGs) or **Save to gallery** (phone, needs a new package), Copy caption, Open Instagram.
+  - **Coming back** to the page after Open … asks "Did you post it?".
+  - **Look back (asked 2026-12-07, build after the first test round):** a summary line at the top of step 3 ("Scheduled for X · Tue 10:00 · Open in Posts" / "Posted to X ✓ · View post"), and "✓ Review" clickable in step 3: Review read-only (the post as it went out, its results or time) with "Back to Finish by hand →".
+  - **Collapsible cards (asked 2026-12-07, after the first test round):** only the first card not done starts open; the rest show a header (logo, name, ▸) that opens them; marking one opens the next; done cards stay one line.
+  - **Fixes from testing (2026-12-07, after the first test round):** Substack and Reddit logos missing on the cards (no `substack.svg`/`reddit.svg` in `public/icons`; add from Simple Icons, web and phone); scheduled web-page video posts save no copy when they go out, so their cards only list file names (keep the video as `/api/post` does and add it to `finish.kept`).
+  - **Phone redesign (asked 2026-12-07; mockup first, then build after the first test round):** card buttons all look alike: numbered steps as on the web, one filled main action per card, Copy lighter, Mark as posted filled green, Not this time a text link, logo in the header. No blank posting screen: stay on Review (step 2), where the Post area shows progress, then results, then "Next: Finish by hand →".
+  - **Leaving keeps the rest:** Posts shows "Finish by hand · 2 of 3 left" with Continue. Slides and saved videos stay until every card is finished (today uploads go after 24 hours).
+  - **Later:** paste the post's link on Mark as posted; a "usually skip" setting per platform; the laptop's checklist on the phone; Reddit's own title and text on Review (check whether Reddit's submit link takes them, so Open Reddit lands pre-filled).
 - **Image paths in the web page's "Finish by hand"** (W · idea, 2026-11-29, low priority): video posts list the saved video's path (with Copy path) for Substack and Reddit; image posts list nothing, since images go out as picked and the user uploads the same file. Show each image's name or path too, as a reminder of which files to upload. The app already has Share photo for Substack.
 - **Settings page** (idea, 2026-11-18): change settings from the web page or the app instead of editing `.env`. Needs its own design first. Wanted:
   - **Where posts are saved** (`POSTS_DIR`).

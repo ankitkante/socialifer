@@ -8,6 +8,14 @@ What has been tried live, and what's still to try. Offline checks (`npm test`) a
 
 ## To test
 
+### Finish by hand as step 3 (built 2026-12-07)
+
+- **Failure and Retry (web):** with a failure, Retry stays on the results and "Continue without …" moves on; Posts shows one post after a retry.
+- **YouTube:** a private upload adds an "Open in YouTube Studio" card, after the results.
+- **Video (web):** a video posted now shows the saved copy's path with Copy path; it's deleted once every card is marked.
+- **App, old posts:** a phone post from before step 3 shows its Substack and Reddit as cards (marked if Done was pressed).
+- **App, not paired:** "Saved on this phone. Pair with your laptop to send it."
+
 ### Every post in Posts, with filters (built 2026-11-29)
 
 - **App:** Posts lists web-page posts (finished ones too) with "from the web page", and opens their details. The Status ▾ (All · Drafts · Waiting · Finished · Cancelled) and From ▾ (All · Web page · App) dropdowns filter the list, with counts.
@@ -23,11 +31,6 @@ What has been tried live, and what's still to try. Offline checks (`npm test`) a
 - **Web page:** on Review, edit Instagram's box: an amber box under it says "Instagram's text is different from your main post." with "Use the main post's text again"; the tab badge shows an "i" and the checklist before Post a Note. The link brings the main post's text back and the box goes away. Typing the same text as the main post also hides it.
 - **App:** the same amber box under the text box when the card is open, and on the card while it's closed.
 - **Other platforms:** the same for X, YouTube and the rest, with their names.
-
-### Reddit in "Finish by hand" (built 2026-11-29)
-
-- **Web page:** after a text post, the dialog shows "Post this on Reddit too" under Substack; Copy text works and Open Reddit opens reddit.com. With a video, the saved file's line says "in Substack and Reddit".
-- **App:** the Reddit part has only Copy text and Open Reddit (should open Reddit's app); Substack's part is unchanged (no Open button). One Done closes both.
 
 ### Several X accounts (built 2026-11-29, [platforms.md](platforms.md))
 
@@ -92,12 +95,10 @@ What has been tried live, and what's still to try. Offline checks (`npm test`) a
 - **Media cleanup** a week after posting.
 - **LinkedIn from the phone:** LinkedIn showing in "Post to" after the laptop check, a text post, and a non-JPEG/PNG/GIF photo flagged before Post.
 - **Built 2026-11-17, needs the APK rebuilt:** placeholders in light and dark mode (compose box, YouTube's title hint); the date dialogs for Recording date, and Clear; Delete on a ready post (and its refusal once sending has started); Duplicate post (hidden once media is pruned); logos in the posts list (failed platforms greyed), the "Post to" pills (TalkBack reads the name) and the cards.
-- **Finish by hand on the phone:** the dialog mentions YouTube's link, and the finished post shows it until Done ("Finish by hand" in the posts list until then).
 - **Microphone:** the app no longer asks for it (Android's App info → Permissions).
 
 ### Web page
 
-- **Finish by hand:** a retry (YouTube item only).
 - **Private default:** Visibility starts at Private on every post, even after choosing Public on the last one.
 - **Old Audio language:** a saved language outside Hindi/English (e.g. French) shows as Not set; the server refuses one sent anyway.
 - **Thumbnail over 2 MB:** the message gives its size and what to do.
@@ -114,6 +115,11 @@ What has been tried live, and what's still to try. Offline checks (`npm test`) a
 - **Instagram trial reels:** once the account has 200 followers (see Instagram in [platforms.md](platforms.md)).
 
 ## Tested live
+
+### Finish by hand as step 3 (2026-12-07, web page and app)
+
+- **Web page:** Post now shows results, then "Next: Finish by hand →"; scheduled posts open step 3 at once. Cards for Substack, Reddit and Instagram; Copy, Open and "Back from Reddit. Did you post it?"; Not yet, Not this time, Undo, Skip the rest; Posts' badge, Continue, and "✓ Finish by hand: done". Instagram slides download at 1080 × 1350 in the picked look.
+- **App (APK):** Post now waits for results, then the cards; scheduled and offline go straight there, with the status line; offline posts go out once back on Wi-Fi. Save to gallery works. Open Reddit, "Did you post it?", Undo, Skip the rest and Posts' "N of M left".
 
 ### Instagram text carousels (2026-11-24, web page and app)
 

@@ -38,6 +38,7 @@ Requires Node 22.9+ (`--env-file-if-exists`, `fs.openAsBlob`, global `fetch`/`Fo
 | `public/` | The web page: `index.html` (markup only, no build step), `styles.css`, `fonts/`, `icons/` (Simple Icons, CC0), and ES modules in `js/` served by name from `/js/<name>.js` |
 | `public/rules.js` | **Shared by browser, server and phone app**: character counting and per-platform validation |
 | `public/fields.js` | **Shared by browser and phone app**: `FIELDS` (each platform's extra fields). Plain data |
+| `public/finish.js` | **Shared by server, browser and phone app**: "Finish by hand" (step 3): the by-hand platforms and each post's cards. Web: `js/byhand.js`; phone: `mobile/src/Finish.js`. See [docs/decisions.md](docs/decisions.md) |
 | `public/slides.js`, `slides.js` | Text carousels for Instagram: the shared styles and backgrounds; the server draws the JPEGs with `@napi-rs/canvas`. See [docs/platforms.md](docs/platforms.md) |
 | `platforms/*.js` | One module per platform; `index.js` lists them in display order; `http.js` has `request()`, `poll()`, `env()` |
 | `scripts/` | `youtube-auth.js` and `x-auth.js` (sign-ins), `tunnel.js` (saves `TUNNEL_URL`), `start-all.js` (tunnel, then server), `website.js` (local preview of `website/`) |
@@ -58,7 +59,7 @@ Requires Node 22.9+ (`--env-file-if-exists`, `fs.openAsBlob`, global `fetch`/`Fo
 ## Invariants: don't break these
 
 1. **Local only.** The server binds to `127.0.0.1`. Everything except `GET/HEAD /media/*` must reject requests whose `Host` isn't `localhost:PORT`/`127.0.0.1:PORT` **or** that carry `X-Forwarded-For`/`Forwarded` (that's how a tunnel is detected). This blocks DNS rebinding and stops `TUNNEL_URL` tunnels from exposing the posting API.
-2. **No simple cross-site requests.** `POST /api/post`, `/api/schedule` (and its `move`, `cancel`, `now`, `delete` and `PUT` edit), `/api/subtitled`, `/api/subtitles`, `/api/subtitles/<id>/stop`, `/api/slides` and `/api/kept/delete` require `application/json`, and `POST /api/media` requires an `image/*`/`video/*` type (or `application/x-subrip` for SRT subtitles), so browsers must preflight and other websites can't post on the user's behalf. There are deliberately no CORS headers.
+2. **No simple cross-site requests.** `POST /api/post`, `/api/schedule` (and its `move`, `cancel`, `now`, `delete`, `finish` and `PUT` edit), `/api/subtitled`, `/api/subtitles`, `/api/subtitles/<id>/stop` and `/api/slides` require `application/json`, and `POST /api/media` requires an `image/*`/`video/*` type (or `application/x-subrip` for SRT subtitles), so browsers must preflight and other websites can't post on the user's behalf. There are deliberately no CORS headers.
 3. **Media ids are 128-bit random hex** and validated with `/^[a-f0-9]{32}$/` before touching the filesystem.
 4. **Server re-validates everything** the UI checks (`problemsFor`); the UI is a convenience, not the gate.
 5. **Secrets never reach the browser.** `/api/platforms` returns only names of env vars, never values.
@@ -74,7 +75,7 @@ Requires Node 22.9+ (`--env-file-if-exists`, `fs.openAsBlob`, global `fetch`/`Fo
 
 The full list, with reasons, is in [docs/decisions.md](docs/decisions.md). The ones that shape everyday work:
 - **Videos are compressed, never trimmed;** ffmpeg is optional.
-- **Substack, Reddit and YouTube Posts aren't supported** (no usable API); posts end with a "Finish by hand" reminder instead.
+- **Substack, Reddit and YouTube Posts aren't supported** (no usable API); posts end with step 3, "Finish by hand", a checklist with a card for each.
 - **YouTube uploads start private** until the Google project passes YouTube's audit.
 
 ## More docs

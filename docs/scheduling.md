@@ -19,7 +19,7 @@ Built 2026-11-18 on `feature/scheduling`, from the "Scheduling mockup" artifact,
 - **YouTube at a picked time:** uploaded as soon as the laptop has the post, with YouTube's `publishAt`, so it goes public by itself; the other platforms wait for the time. With the laptop's next free time, YouTube is uploaded at that time like the others. YouTube's own Schedule field was removed.
 - **Changing a waiting post:** Post now, Move, Edit (text and settings; files can't change) and Cancel. **Cancel** keeps the post as history (state `cancelled`, files deleted, no slot held). **Delete** works on any post, waiting or history: it removes the post's folder and keeps only its id in `POSTS_DIR/deleted.json`, so the phone removes its own copy on the next sync (`GET /app/schedule` returns `deleted`; `GET /app/posts?ids=` says `deleted`). Videos YouTube already has stay there, with a link to YouTube Studio. A post already on a platform is changed there: the details link to YouTube Studio. The app edits the text only; settings are edited on the web page.
 - **App posts not yet on the laptop:** Calendar and the day strip also show the phone's posts that haven't been handed over (`withPhonePosts` in `src/Calendar.js`). A picked time is shown as is; for Next free time it's the phone's guess, since the laptop decides when the post arrives. Tapping one opens it in Write.
-- **Substack's reminder** shows right after scheduling, as for a post that goes now.
+- **Finish by hand** (step 3) opens right after scheduling: work done by hand can't wait for a reminder, so it happens now.
 - **Posting now from the web page** keeps the live progress panel (`POST /api/post`), and the post is saved as history afterwards.
 
 ## How posts are saved
