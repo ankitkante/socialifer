@@ -7,6 +7,8 @@ import { FIELDS, fieldsOf } from '/fields.js';
 import { state } from './state.js';
 import { accountPicker, dropdown } from './fields.js';
 import { schedule, loadSchedule, timeOf, whenLabel, picker, dayValue, timeValue, fromInputs } from './when.js';
+import { finishCards, finishLabel } from '/finish.js';
+import { openFinish } from './byhand.js';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 let weekStart = mondayOf(Date.now());
@@ -244,6 +246,14 @@ function detail(p) {
   } else if (p.state !== 'posting') {
     parts.push(el('p', { className: 'hint', textContent: 'Already on the platforms: change it there.' }), el('div', { className: 'detail-actions' }, remove));
   }
+  // What's left to post by hand (web posts; the app keeps its own posts' lists).
+  const left = p.state !== 'cancelled' && finishLabel(p);
+  if (left) {
+    parts.push(el('div', { className: 'studio' }, el('p', { textContent: `${left}: ${finishCards(p).filter((c) => !c.mark).map((c) => c.name).join(', ')}` }),
+      el('button', { type: 'button', className: 'primary small', textContent: 'Continue finishing by hand', onclick: () => openFinish(p.id) })));
+  } else if (finishCards(p).length) {
+    parts.push(el('p', { className: 'hint', textContent: '✓ Finish by hand: done' }));
+  }
   if (note) parts.push(el('p', { className: 'status', textContent: note }));
   return parts;
 }
@@ -367,7 +377,8 @@ function row(p) {
     el('span', { className: 'row-text', textContent: snippet(p, 140) }),
     el('span', { className: `row-status ${status.className}` },
       logos(p),
-      `${status.className === 'ok' ? '✓ ' : ''}${Number.isFinite(t) ? whenLabel(t) : ''} · ${status.text}`));
+      `${status.className === 'ok' ? '✓ ' : ''}${Number.isFinite(t) ? whenLabel(t) : ''} · ${status.text}`,
+      ...(p.state !== 'cancelled' && finishLabel(p) ? [el('span', { className: 'finish-badge', textContent: finishLabel(p) })] : [])));
   button.addEventListener('click', () => { openId = p.id; note = ''; render(); });
   return button;
 }

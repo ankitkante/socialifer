@@ -54,6 +54,7 @@ export const hooks = {
   addSubtitles() {}, // (file, item?) an SRT dropped or picked; item is the video's row it was dropped on
   forgetSubtitles() {}, // (item) a video is being removed: stop its job and delete its SRT uploads
   scheduleChanged() {}, // the laptop's posts were loaded again (when.js)
+  setView() {}, // (view) shows Write, Calendar or Posts
 };
 
 export const activeTargets = () => state.platforms.filter((p) => p.configured && state.selected.has(p.id));

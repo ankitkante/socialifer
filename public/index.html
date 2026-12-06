@@ -50,11 +50,13 @@
 
 <div class="layout" id="layout">
   <main class="compose">
-    <!-- Write is two steps: the post itself, then each platform's settings and previews with When. -->
+    <!-- Write is three steps: the post itself, then each platform's settings and previews with When, then what's left
+         to post by hand (byhand.js), once posting is over. -->
     <div class="steps" id="steps">
       <button type="button" class="link back" id="back-to-write">‹ Back to writing</button>
       <span class="step one"><span class="dot">1</span>Write</span>
       <span class="step two"><span class="dot">2</span>Review and post</span>
+      <span class="step three"><span class="dot">3</span>Finish by hand</span>
     </div>
     <div class="card composer" id="composer">
       <label class="label" for="text">Your post</label>
@@ -95,6 +97,9 @@
       </div>
       <div id="platform-sections"></div>
     </section>
+
+    <!-- Step 3: a card per platform posted by hand (byhand.js). -->
+    <section class="finish-step" id="finish-step" aria-label="Finish by hand"></section>
   </main>
 
   <!-- The Post panel: readiness before posting, live progress while posting, results after. -->
@@ -107,7 +112,9 @@
     <button class="primary" id="post" disabled><span id="post-label">Post</span> <kbd>Ctrl ↵</kbd></button>
     <p class="reason" id="post-reason" hidden></p>
     <p class="status" id="status"></p>
-    <button class="secondary" id="new-post" type="button" hidden>New post</button>
+    <!-- After posting: on to step 3 once everything posted, or without the platforms that failed (panel.js). -->
+    <button class="primary" id="to-finish" type="button" hidden>Next: Finish by hand →</button>
+    <button class="secondary" id="continue-without" type="button" hidden></button>
   </aside>
 </div>
 
@@ -175,43 +182,6 @@
   <button type="button" class="bar-summary" id="bar-summary"><strong id="bar-count">Post</strong><span id="bar-state"></span></button>
   <button type="button" class="primary" id="bar-post" disabled>Post</button>
 </div>
-
-<!-- What's left to do by hand after posting (panel.js). Substack and Reddit can't be posted to from the app (see AGENTS.md):
-     their parts open right after Post for text and images, once every platform has finished for videos. Platforms
-     add their own items (YouTube: make a private video public). It closes only with Done. -->
-<dialog class="substack" id="todo-dialog" aria-labelledby="todo-title">
-  <strong id="todo-title">Finish by hand</strong>
-  <div class="todo-items" id="todo-items" hidden></div>
-  <section class="todo-part" id="substack-part">
-    <b>Post this on Substack too</b>
-    <p>The app can't post to Substack, so add it there yourself.</p>
-    <div class="substack-files" id="substack-files" hidden></div>
-    <div class="substack-actions">
-      <a href="https://substack.com/" target="_blank" rel="noopener">Open Substack</a>
-      <button type="button" class="copy" id="substack-copy">Copy text</button>
-    </div>
-  </section>
-  <section class="todo-part" id="reddit-part">
-    <b>Post this on Reddit too</b>
-    <p>The app can't post to Reddit, so add it there yourself.</p>
-    <div class="substack-actions">
-      <a href="https://www.reddit.com/" target="_blank" rel="noopener">Open Reddit</a>
-      <button type="button" class="copy" id="reddit-copy">Copy text</button>
-    </div>
-  </section>
-  <!-- Only while Instagram is paused (platforms/instagram.js). -->
-  <section class="todo-part" id="instagram-part" hidden>
-    <b>Post this on Instagram too</b>
-    <p>Instagram is paused in the app (Meta restricted the business account), so post it there yourself.</p>
-    <div class="substack-actions">
-      <a href="https://www.instagram.com/" target="_blank" rel="noopener">Open Instagram</a>
-      <button type="button" class="copy" id="instagram-copy">Copy text</button>
-    </div>
-  </section>
-  <div class="substack-actions">
-    <button type="button" class="primary" id="todo-done">Done</button>
-  </div>
-</dialog>
 
 <!-- Review lines: a video's subtitles beside it, one tab per language (review.js). -->
 <dialog class="review" id="review" aria-label="Subtitles"></dialog>

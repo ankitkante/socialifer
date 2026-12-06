@@ -2,9 +2,13 @@
 import { $, el, logo, readEvents } from './dom.js';
 import { state, hooks, saveSelected } from './state.js';
 import { platformOptions, resetSettings } from './fields.js';
-import { clearMedia, isVideoFile } from './uploads.js';
+import { clearMedia } from './uploads.js';
 import { subtitlesForPost, subtitleOption } from './subtitles.js';
 import { loadSchedule, whenLabel } from './when.js';
+import { openFinish } from './byhand.js';
+
+// The laptop's id for the post just posted, so Retry updates it and Finish by hand opens it.
+let lastPost = null;
 
 export function setStatus(message, isError = false) {
   const status = $('status');
@@ -16,7 +20,6 @@ export function setPhase(next) {
   state.phase = next;
   $('checklist').hidden = next !== 'ready';
   $('results').hidden = next === 'ready';
-  $('new-post').hidden = next !== 'done';
   if (next === 'ready') setStatus('');
   hooks.update();
 }
@@ -84,7 +87,26 @@ export function renderPanel(readiness, { blocked, reason, reasonIsError, note = 
     : title.textContent;
   $('bar-post').disabled = postBtn.disabled;
   $('bar-post').hidden = postBtn.hidden;
+
+  // One thing at a time: Finish by hand opens only once posting is over. Everything posted: Next. Something
+  // failed: Retry (the Post button) stays here until it finishes, or go on without those platforms.
+  const over = state.phase === 'done' && !state.posting;
+  $('to-finish').hidden = !over || failed > 0 || !lastPost;
+  const without = rows.filter((r) => r.state === 'fail' || r.state === 'unknown').map((r) => r.name);
+  $('continue-without').hidden = !over || !failed || !lastPost;
+  $('continue-without').textContent = `Continue without ${without.length > 1 ? `${without.slice(0, -1).join(', ')} and ${without.at(-1)}` : without[0] ?? ''} →`;
 }
+
+$('to-finish').addEventListener('click', () => {
+  setPhase('ready');
+  openFinish(lastPost);
+});
+// The post was kept for a retry; going on without the failed platforms clears it for the next one.
+$('continue-without').addEventListener('click', () => {
+  startNextPost();
+  setPhase('ready');
+  openFinish(lastPost);
+});
 
 // One row per platform: 'working' with its current step (and a bar) while posting, then 'ok' or
 // 'fail'. 'unknown' means the page lost the server before hearing back, so the post may or may not be out.
@@ -125,68 +147,9 @@ function renderResults() {
   }));
 }
 
-function copyButton(label, value) {
-  const button = el('button', { type: 'button', className: 'copy', textContent: label });
-  button.addEventListener('click', async () => {
-    try {
-      await navigator.clipboard.writeText(value);
-      button.textContent = 'Copied';
-    } catch {
-      button.textContent = "Couldn't copy";
-    }
-  });
-  return button;
-}
-
-// "Finish by hand": what's left to do by hand. text is passed in because a successful post clears the box.
-// substack: show the reminders to post on Substack and Reddit (not on a retry, which is the same post).
-// files: the videos saved for them (null for a post without video); an empty list means saving them failed.
-// todos: platforms' own items, { name, text, label, url } (YouTube: make a private video public).
-// It closes only with Done: Escape is refused, and if the browser closes it anyway (Chrome does on a
-// second Escape), it opens again.
-function showFinishByHand(text, { substack = true, files = null, todos = [] } = {}) {
-  if (!substack && !todos.length) return;
-  const dialog = $('todo-dialog');
-  const items = $('todo-items');
-  items.hidden = !todos.length;
-  items.replaceChildren(...todos.map((t) => el('div', { className: 'todo-part' },
-    el('p', { textContent: t.text }),
-    el('a', { href: t.url, target: '_blank', rel: 'noopener', textContent: t.label }))));
-  // Instagram joins them while it's paused (platforms/instagram.js).
-  const instagram = substack && state.platforms.some((p) => p.id === 'instagram' && p.paused);
-  $('substack-part').hidden = !substack;
-  $('reddit-part').hidden = !substack;
-  $('instagram-part').hidden = !instagram;
-  if (!substack) files = null;
-  const where = instagram ? 'Substack, Reddit and Instagram' : 'Substack and Reddit';
-  for (const id of ['substack-copy', 'reddit-copy', 'instagram-copy']) $(id).replaceWith(Object.assign(copyButton('Copy text', text), { id, hidden: !text.trim() }));
-  const list = $('substack-files');
-  list.hidden = !files;
-  if (files) {
-    const many = files.length > 1;
-    list.replaceChildren(
-      el('p', { textContent: files.length
-        ? `Upload ${many ? 'these videos' : 'this video'} in ${where}. ${many ? 'They\'re' : 'It\'s'} deleted from here when you click Done:`
-        : "Couldn't save a copy of the video for Substack (the terminal says why). Upload the one you added instead." }),
-      ...files.map((path) => el('div', { className: 'substack-file' }, el('code', { textContent: path }), copyButton('Copy path', path))),
-    );
-  }
-  let done = false;
-  dialog.oncancel = (event) => event.preventDefault();
-  dialog.onclose = () => { if (!done) dialog.showModal(); };
-  $('todo-done').onclick = () => {
-    done = true;
-    dialog.close();
-    // Nothing to tell the user if this fails: the server logs it, and the file just stays.
-    if (files?.length) {
-      fetch('/api/kept/delete', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ files }) }).catch(() => {});
-    }
-  };
-  if (!dialog.open) dialog.showModal();
-}
-
 // What /api/post and /api/schedule receive: the post, its files as upload ids, and each platform's settings.
-function postBody(targets, text) {
+// retryOf: the saved post a retry belongs to.
+function postBody(targets, text, retryOf = null) {
   // Each platform's subtitles choice travels with its other options.
   const options = platformOptions({ forSend: true });
   for (const p of targets) Object.assign(options[p.id] ??= {}, subtitleOption(p));
@@ -197,6 +160,7 @@ function postBody(targets, text) {
     media: state.items.map((i) => ({ id: i.id, duration: i.meta?.duration })),
     options,
     ...(subtitles && { subtitles }),
+    ...(retryOf && { retryOf }),
   };
 }
 
@@ -214,7 +178,7 @@ function startNextPost() {
 }
 
 // A post for later (choice: from whenChoice). The server copies its files, so the uploads here can go.
-// Substack's reminder shows straight away, as for a post that goes now.
+// Finish by hand opens straight away: the content is final, and there's no reminder for the manual work later.
 export async function schedulePost(targets, text, choice) {
   if ($('post').disabled) return;
   state.posting = true;
@@ -229,11 +193,10 @@ export async function schedulePost(targets, text, choice) {
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data.error || `The server returned an error (HTTP ${res.status}). Check the terminal.`);
     state.posting = false;
-    showFinishByHand(text);
     startNextPost();
     setPhase('ready');
     setStatus(`Scheduled for ${whenLabel(data.at)}. It's in Calendar and Posts.`);
-    loadSchedule();
+    openFinish(data.id);
   } catch (err) {
     state.posting = false;
     setStatus(err.message, true);
@@ -244,9 +207,9 @@ export async function schedulePost(targets, text, choice) {
 // targets: the platforms to post to; text: the main post exactly as typed.
 export async function post(targets, text) {
   if ($('post').disabled) return;
-  const hasVideo = state.items.some((i) => isVideoFile(i.file));
-  // Retrying the failed platforms is the same post, so Substack was already reminded about.
+  // Retrying the failed platforms is the same post: the laptop updates its results.
   const retry = state.phase === 'done';
+  if (!retry) lastPost = null;
   state.posting = true;
   const rows = targets.map((p) => ({ id: p.id, name: p.name, state: 'working', step: '' }));
   const row = (id) => rows.find((r) => r.id === id);
@@ -254,16 +217,13 @@ export async function post(targets, text) {
   renderResults();
   setPhase('posting');
   setStatus('You can leave this page open. Slow steps, like video processing, show above.');
-  // Text and images: the reminder doesn't wait for the platforms. Videos: it waits for the saved copy.
-  if (!retry && !hasVideo) showFinishByHand(text);
-  let saved = [];
 
   let done = false;
   try {
     const res = await fetch('/api/post', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(postBody(targets, text)),
+      body: JSON.stringify(postBody(targets, text, retry ? lastPost : null)),
     });
     // Problems found before posting starts (an expired file, a bad request) come back as plain JSON.
     if (!res.headers.get('content-type')?.includes('ndjson')) {
@@ -274,8 +234,7 @@ export async function post(targets, text) {
     await readEvents(res, (event) => {
       if (event.type === 'status') Object.assign(row(event.id), { step: event.step, progress: event.progress });
       if (event.type === 'result') Object.assign(row(event.id), { ...event, state: event.ok ? 'ok' : 'fail' });
-      if (event.type === 'substack') saved = event.files;
-      if (event.type === 'done') done = true;
+      if (event.type === 'done') { done = true; lastPost = event.post ?? lastPost; }
       renderResults();
       hooks.update();
     });
@@ -299,9 +258,6 @@ export async function post(targets, text) {
   }
 
   state.posting = false;
-  // Videos: everything at the end, including platforms' items (only video platforms have them for now).
-  const todos = rows.filter((r) => r.state === 'ok' && r.todo).map((r) => r.todo);
-  if (hasVideo && rows.some((r) => r.state === 'ok')) showFinishByHand(text, { substack: !retry, files: saved, todos });
   const failed = rows.filter((r) => r.state === 'fail');
   const warnings = rows.reduce((n, r) => n + (r.warnings?.length ?? 0), 0);
   const warned = warnings ? `, with ${warnings} warning${warnings > 1 ? 's' : ''}` : '';
@@ -310,12 +266,12 @@ export async function post(targets, text) {
   if (failed.length === 0) {
     startNextPost();
     setPhase('done');
-    setStatus(`Done${warned}. Start typing, or click New post, to write the next one.`);
+    setStatus(lastPost ? `Done${warned}. Next, finish it by hand.` : `Done${warned}, but the laptop couldn't save the post (the terminal says why), so Finish by hand can't open. Start typing to write the next one.`);
   } else {
     // Keep the text and media so you can fix the problem and retry just the failed platforms.
     state.selected = new Set(failed.map((r) => r.id));
     saveSelected();
     setPhase('done');
-    setStatus(`Your post was kept${warned}, and only the failed platforms are still selected, so the button above retries just those.`, true);
+    setStatus(`Your post was kept${warned}, and only the failed platforms are still selected, so the button above retries just those. Or continue without them.`, true);
   }
 }

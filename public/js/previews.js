@@ -267,8 +267,9 @@ function instagram({ text, options, items }) {
   );
 }
 
-// A text-only post: its slides as the server will post them, and the caption, which keeps the whole text.
-function textCarousel(caption, o) {
+// A text-only post: its slides as the server will post them, and the caption, which keeps the whole text. Also
+// Finish by hand's Instagram card (byhand.js), while Instagram is posted by hand.
+export function textCarousel(caption, o) {
   // A new style splits the text differently, so the preview starts again from the first slide.
   if (showing.style !== o.slideStyle) Object.assign(showing, { style: o.slideStyle, index: 0 });
   const { slides, error } = textSlideImages(caption, o.slideStyle, o.slideBackground);

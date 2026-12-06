@@ -12,6 +12,7 @@ import { setStatus, setPhase, edited, renderPanel, post, schedulePost } from './
 import { initTheme, startStatus } from './status.js';
 import { loadSchedule, renderWhen, whenChoice } from './when.js';
 import { renderCalendar, renderPosts } from './schedule.js';
+import { renderFinish } from './byhand.js';
 
 const textEl = $('text');
 
@@ -346,6 +347,7 @@ function update() {
   const timeError = reason && reason === choice.blocked && choice.blocked !== 'Choose a day and a time';
   renderPanel(readiness, { blocked: issueCount > 0, reason, reasonIsError: issueCount > 0 || uploadsFailed() || Boolean(timeError), note, generating: making });
   renderStrip();
+  renderFinish();
 }
 
 // ---- Wiring ----
@@ -357,13 +359,16 @@ hooks.selectTab = selectTab;
 hooks.addSubtitles = addSubtitles;
 hooks.forgetSubtitles = forgetSubtitles;
 hooks.setStep = setStep;
+hooks.setView = (view) => setView(view);
 hooks.scheduleChanged = () => {
   if (state.view === 'calendar') renderCalendar();
   if (state.view === 'posts') renderPosts();
   if (state.view === 'write' && state.step === 'review') update();
+  if (state.view === 'write' && state.step === 'finish') renderFinish();
 };
 
-// Write is two steps: the post itself, then each platform's settings and previews with When.
+// Write is three steps: the post itself, then each platform's settings and previews with When, then Finish by hand
+// (byhand.js), which only Post or Schedule opens.
 function setStep(step) {
   state.step = step;
   document.body.dataset.step = step;
@@ -396,6 +401,7 @@ setInterval(() => {
 }, 60_000);
 
 function doPost() {
+  if (state.step === 'finish') return;
   if (state.step !== 'review') {
     if (!$('post').disabled) setStep('review');
     return;
@@ -425,7 +431,6 @@ document.addEventListener('keydown', (e) => {
 $('post').addEventListener('click', doPost);
 $('bar-post').addEventListener('click', doPost);
 $('bar-summary').addEventListener('click', () => $('post-panel').scrollIntoView({ behavior: 'smooth', block: 'start' }));
-$('new-post').addEventListener('click', () => { setPhase('ready'); setStep('write'); textEl.focus(); });
 $('back-to-write').addEventListener('click', () => setStep('write'));
 for (const tab of $('views').children) tab.addEventListener('click', () => setView(tab.dataset.view));
 window.addEventListener('hashchange', () => setView(location.hash.slice(1)));
