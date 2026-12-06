@@ -56,9 +56,10 @@ export function Screen({ children }) {
   return <View style={[styles.screen, { paddingTop: (StatusBar.currentHeight ?? 0) + 12 }]}>{children}</View>;
 }
 
-// kind: primary (filled), secondary (outlined), danger (outlined, red) or text (a link-like button).
+// kind: primary (filled), ok (filled, green), tonal (light plum, for a step beside the main one), secondary
+// (outlined), danger (outlined, red) or text (a link-like button).
 export function Button({ label, onPress, disabled, kind = 'primary', icon, style, compact }) {
-  const mode = kind === 'primary' ? 'contained' : kind === 'text' ? 'text' : 'outlined';
+  const mode = kind === 'primary' || kind === 'ok' ? 'contained' : kind === 'tonal' ? 'contained-tonal' : kind === 'text' ? 'text' : 'outlined';
   return (
     <PaperButton
       mode={mode}
@@ -67,6 +68,7 @@ export function Button({ label, onPress, disabled, kind = 'primary', icon, style
       disabled={disabled}
       compact={compact}
       textColor={kind === 'danger' ? colors.danger : undefined}
+      buttonColor={kind === 'ok' && !disabled ? colors.ok : undefined}
       style={[!disabled && kind === 'danger' && { borderColor: colors.danger }, !disabled && kind === 'secondary' && { borderColor: colors.accent }, style]}
       labelStyle={styles.buttonText}
     >

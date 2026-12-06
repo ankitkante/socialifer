@@ -10,6 +10,7 @@ What has been tried live, and what's still to try. Offline checks (`npm test`) a
 
 ### Finish by hand as step 3 (built 2026-12-07)
 
+- **Scheduled video (web):** when a scheduled web-page video post goes out, its cards show the saved copy's path.
 - **Failure and Retry (web):** with a failure, Retry stays on the results and "Continue without …" moves on; Posts shows one post after a retry.
 - **YouTube:** a private upload adds an "Open in YouTube Studio" card, after the results.
 - **Video (web):** a video posted now shows the saved copy's path with Copy path; it's deleted once every card is marked.
@@ -120,6 +121,7 @@ What has been tried live, and what's still to try. Offline checks (`npm test`) a
 
 - **Web page:** Post now shows results, then "Next: Finish by hand →"; scheduled posts open step 3 at once. Cards for Substack, Reddit and Instagram; Copy, Open and "Back from Reddit. Did you post it?"; Not yet, Not this time, Undo, Skip the rest; Posts' badge, Continue, and "✓ Finish by hand: done". Instagram slides download at 1080 × 1350 in the picked look.
 - **App (APK):** Post now waits for results, then the cards; scheduled and offline go straight there, with the status line; offline posts go out once back on Wi-Fi. Save to gallery works. Open Reddit, "Did you post it?", Undo, Skip the rest and Posts' "N of M left".
+- **Round 2 (web page and app):** the summary line under the steps; one card open at a time (marking opens the next, Undo reopens it); Substack and Reddit logos; "✓ Review" opens a read-only Review with "Back to Finish by hand →". App: Post now stays on Review with progress and results in the bottom panel; numbered steps, green Mark as posted. Inside a post, "Continue finishing by hand" opens step 3 and "Back to the post" returns.
 
 ### Instagram text carousels (2026-11-24, web page and app)
 

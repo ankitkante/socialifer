@@ -1,10 +1,9 @@
-// What a finished post shows: each platform's result (links open the post), Send again for the ones that failed,
-// and its Finish by hand cards (Finish.js), to carry on with what's left.
+// What a finished post shows: each platform's result (links open the post) and Send again for the ones that failed.
+// Its Finish by hand line is Compose's (FinishLine in Finish.js).
 import { Linking, Pressable, StyleSheet, View } from 'react-native';
-import { FinishCards } from './Finish';
 import { Button, colors, Text } from './ui';
 
-export default function Finished({ post, drawSlides, onUpdate, onSendAgain }) {
+export default function Finished({ post, onSendAgain }) {
   const results = post.results ?? [];
   const failed = results.filter((r) => !r.ok);
   // An unknown result may still have gone out; the message says to check before sending again.
@@ -35,10 +34,6 @@ export default function Finished({ post, drawSlides, onUpdate, onSendAgain }) {
           <Text style={styles.note}>Opens a copy to fix and post; this one stays as it is.</Text>
         </View>
       ) : null}
-
-      <View style={styles.reminder}>
-        <FinishCards post={post} drawSlides={drawSlides} onSave={(next) => onUpdate(next)} />
-      </View>
     </View>
   );
 }
@@ -49,5 +44,4 @@ const styles = StyleSheet.create({
   warn: { color: colors.warn },
   link: { color: colors.accent, textDecorationLine: 'underline' },
   note: { color: colors.muted },
-  reminder: { borderWidth: 1, borderColor: colors.warn, borderRadius: 8, padding: 12, gap: 8 },
 });

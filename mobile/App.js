@@ -205,7 +205,8 @@ function Main() {
     return (
       <View style={styles.fill}>
         <FinishScreen post={post} live={live[post.id]} connected={connected} paired={!!pairing} waitFirst={screen.waitFirst} drawSlides={drawSlides}
-          onSave={(next) => { savePost(next); refresh(); }} onClose={close} />
+          onSave={(next) => { savePost(next); refresh(); }} closeLabel={screen.back ? 'Back to the post' : undefined}
+          onClose={screen.back ? () => { const back = readPost(screen.back); if (back) setScreen({ name: 'compose', post: back }); else close(); } : close} />
         <StatusBar style="dark" />
       </View>
     );
@@ -217,6 +218,7 @@ function Main() {
       <View style={styles.fill}>
         <Compose key={screen.post.id} initial={screen.post} platforms={platforms} settings={loadSettings()} schedule={allPosts.posts}
           connected={connected} onAct={actOnOwn} onClose={close} onPosted={posted} onOpen={(post) => setScreen({ name: 'compose', post })}
+          onFinish={(post) => setScreen({ name: 'finish', id: post.id, waitFirst: false, back: post.id })}
           drawSlides={drawSlides} />
       </View>
     );

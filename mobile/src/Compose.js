@@ -6,7 +6,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { problemsFor, adjustmentsFor, ownTextNote, formatDuration, platformLabel, postKind } from '../../public/rules.js';
 import { addMedia, canDeleteState, copyPost, deleteByHand, deletePost, loadSettings, mediaFile, newId, removeMedia, savePost, saveSettings } from './store';
 import Finished from './Finished';
-import { newFinish } from './Finish';
+import { FinishLine, newFinish } from './Finish';
 import { optionsFor, withDefaults } from './options';
 import PlatformCard from './Fields';
 import { log, short } from './log';
@@ -17,11 +17,12 @@ import When, { takenSlots, whenChoice, whenLabel } from './When';
 const metaOf = (media) => media.map(({ name, type, size, duration }) => ({ name, type, size, duration }));
 
 // onPosted: Post was tapped (closes the post, then Finish by hand opens); onOpen: shows another post, e.g. the copy made by Send again.
+// onFinish: opens the post's Finish by hand (step 3), from its "Continue finishing by hand".
 // schedule: the laptop's posts as last seen, plus this phone's not yet sent, for When's next free time and warnings.
 // Two steps, as on the web page: Write (text, files, where to post), then Review (each platform, previews, When).
 // onAct(post, 'cancel' | 'delete'): Cancel or Delete on the laptop, for a post it has (needs a connection).
 // drawSlides(body): asks the laptop for a text-only post's slides (null when it isn't connected).
-export default function Compose({ initial, platforms, settings, schedule, connected, onAct, onClose, onPosted, onOpen, drawSlides }) {
+export default function Compose({ initial, platforms, settings, schedule, connected, onAct, onClose, onPosted, onOpen, onFinish, drawSlides }) {
   const [step, setStep] = useState('write');
   // Posts saved before per-platform settings existed get the default values.
   const [post, setPost] = useState(() => ({ ...initial, options: withDefaults(initial.options, settings.sticky) }));
@@ -312,8 +313,6 @@ export default function Compose({ initial, platforms, settings, schedule, connec
         {post.state === 'done' ? (
           <Finished
             post={post}
-            drawSlides={drawSlides}
-            onUpdate={(changes) => { const next = { ...post, ...changes }; savePost(next); setPost(next); }}
             onSendAgain={(ids) => {
               const copy = copyPost(post, ids);
               log(`Post ${short(post.sendId)}: copied to a new draft to send again to ${ids.join(', ')}`);
@@ -321,6 +320,8 @@ export default function Compose({ initial, platforms, settings, schedule, connec
             }}
           />
         ) : null}
+
+        <FinishLine post={post} onOpen={() => onFinish(post)} />
 
         {editable && step === 'write' ? (
           <View style={{ gap: 6 }}>
