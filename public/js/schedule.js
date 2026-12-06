@@ -196,14 +196,15 @@ function openEdit(p) {
 
 // ---- The side panel: one post in full ----
 
-function detail(p) {
+// readOnly: step 3's look back at Review (byhand.js): the post and its results, without the panel's actions.
+export function detail(p, { readOnly = false } = {}) {
   const status = statusOf(p);
   const when = p.state === 'waiting' ? `${p.at <= Date.now() ? 'Now' : whenLabel(p.at)}` : whenLabel(timeOf(p));
   const how = p.when === 'picked' ? 'Time you picked' : p.when === 'now' ? 'Immediately' : 'Next free time';
   const parts = [
     el('div', { className: 'detail-head' },
       el('span', { className: `badge ${status.className}`, textContent: status.text }),
-      el('button', { type: 'button', className: 'icon-button', textContent: '×', ariaLabel: 'Close', onclick: () => { openId = null; render(); } })),
+      ...(readOnly ? [] : [el('button', { type: 'button', className: 'icon-button', textContent: '×', ariaLabel: 'Close', onclick: () => { openId = null; render(); } })])),
     el('strong', { className: 'detail-when', textContent: when }),
     el('p', { className: 'hint', textContent: `${how} · ${kindLabel[p.kind]} · from the ${p.source === 'web' ? 'web page' : 'phone'}` }),
   ];
@@ -235,6 +236,7 @@ function detail(p) {
       el('p', { textContent: 'YouTube already has this video. Change its time, text or settings in YouTube Studio.' }),
       el('a', { href: studioLink(results.get('youtube').url), target: '_blank', rel: 'noopener', textContent: 'Open in YouTube Studio' })));
   }
+  if (readOnly) return parts;
   const remove = act(p, 'delete', 'Delete post', { confirm: "Delete this post everywhere, from this page and the phone? It can't be undone." });
   if (p.state === 'waiting') {
     parts.push(el('div', { className: 'detail-actions' },

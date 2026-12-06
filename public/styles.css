@@ -692,6 +692,24 @@ body:not([data-step="finish"]) #finish-step { display: none; }
 .finish-card.done .ok { color: var(--ok); font-weight: 600; }
 .finish-foot { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .finish-foot .hint { flex: 1; }
+/* One card open at a time; the others are a header that opens them. */
+.finish-card.closed { padding: 0; border: 1px solid var(--border); }
+.finish-card-toggle {
+  display: flex; align-items: center; gap: 10px; width: 100%; padding: 14px 20px; border: 0; background: none;
+  font: inherit; color: var(--text); text-align: left; cursor: pointer; border-radius: inherit;
+}
+.finish-card-toggle:hover { background: var(--sunken); }
+.finish-card-toggle .logo { width: 20px; height: 20px; }
+.finish-card-toggle strong { flex: 1; }
+.finish-summary { margin: 0; color: var(--muted); }
+.finish-summary .ok { color: var(--ok); }
+.finish-summary .err { color: var(--err); }
+.finish-review { display: flex; flex-direction: column; gap: 10px; }
+/* Looking back: "✓ Review" is a link in step 3, and current while Review shows. */
+body[data-lookback="finish"] .steps .two { cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+body[data-lookback="review"] .steps .two { color: var(--text); font-weight: 600; }
+body[data-lookback="review"] .steps .three { color: var(--muted); font-weight: 400; }
+body[data-lookback="review"] .steps .three .dot { background: none; border-color: var(--border-strong); color: inherit; }
 
 /* ---- When ---- */
 

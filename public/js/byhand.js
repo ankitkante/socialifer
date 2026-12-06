@@ -7,14 +7,16 @@ import { finishCards } from '/finish.js';
 import { FIELDS, renderField } from './fields.js';
 import { textCarousel } from './previews.js';
 import { state, hooks } from './state.js';
-import { schedule, loadSchedule } from './when.js';
+import { schedule, loadSchedule, whenLabel } from './when.js';
+import { detail } from './schedule.js';
 
 // The post shown (its laptop id), the card whose platform was just opened (asked about when the page is back in
-// view), and the last error from the server.
-const finish = { id: null, opened: null, asking: null, error: '' };
+// view), the card opened by hand (else the first not done), whether Review is shown instead (looking back, read
+// only), and the last error from the server.
+const finish = { id: null, opened: null, asking: null, openId: null, review: false, error: '' };
 
 export function openFinish(id) {
-  Object.assign(finish, { id, opened: null, asking: null, error: '' });
+  Object.assign(finish, { id, opened: null, asking: null, openId: null, review: false, error: '' });
   hooks.setView('write');
   hooks.setStep('finish');
   // Loaded again so a post saved a moment ago is there.
@@ -41,6 +43,9 @@ async function mark(post, marks) {
     const i = schedule.posts.findIndex((p) => p.id === post.id);
     if (i >= 0 && data.post) schedule.posts[i] = data.post;
     finish.error = '';
+    // Marking a card opens the next one; Undo opens the card again.
+    const [card, value] = Object.entries(marks)[0] ?? [];
+    finish.openId = value === null ? card : null;
   } catch (err) {
     finish.error = err.message;
   }
@@ -153,6 +158,14 @@ function openCard(post, card) {
   return section;
 }
 
+// A card not done that isn't the open one: its header only, which opens it.
+function closedCard(card) {
+  const button = el('button', { type: 'button', className: 'finish-card-toggle' }, logo(card.id),
+    el('strong', { textContent: card.todo ? `${card.name}: ${card.todo.label}` : card.name }), el('span', { className: 'hint', textContent: 'Open ▾' }));
+  button.addEventListener('click', () => { finish.openId = card.id; finish.asking = null; renderFinish(); });
+  return el('section', { className: 'card finish-card closed' }, button);
+}
+
 function doneCard(post, card) {
   const undo = el('button', { type: 'button', className: 'link small', textContent: 'Undo' });
   undo.addEventListener('click', () => mark(post, { [card.id]: null }));
@@ -162,26 +175,77 @@ function doneCard(post, card) {
     undo);
 }
 
+// What happened at step 2, in a line: when a scheduled post goes out, or each platform's result.
+function summaryLine(post) {
+  const name = (id) => state.platforms.find((p) => p.id === id)?.name ?? id;
+  const look = el('button', { type: 'button', className: 'link', textContent: 'See it in Review' });
+  look.addEventListener('click', () => showReview(true));
+  if (post.state === 'waiting') {
+    return el('p', { className: 'finish-summary' }, `Scheduled for ${whenLabel(post.at)} · ${post.platforms.map(name).join(', ')} · `, look);
+  }
+  if (post.state === 'posting') return el('p', { className: 'finish-summary' }, `Posting now to ${post.platforms.map(name).join(', ')} · `, look);
+  const results = (post.results ?? []).flatMap((r, i) => [
+    ...(i ? [', '] : []),
+    r.ok && r.url ? el('a', { href: r.url, target: '_blank', rel: 'noopener', textContent: `${r.name} ✓` })
+      : el('span', { className: r.ok ? 'ok' : 'err', textContent: `${r.name} ${r.ok ? '✓' : '✕'}` }),
+  ]);
+  return el('p', { className: 'finish-summary' }, 'Posted: ', ...results, ' · ', look);
+}
+
+function showReview(on) {
+  finish.review = on;
+  finish.asking = null;
+  renderFinish();
+  window.scrollTo({ top: 0 });
+}
+
+// Looking back at step 2: the post as it went out, with its results or time. Nothing can be changed here.
+function renderReview(root, post) {
+  const back = el('button', { type: 'button', className: 'primary small', textContent: 'Back to Finish by hand →' });
+  back.addEventListener('click', () => showReview(false));
+  root.replaceChildren(
+    el('div', { className: 'finish-head' }, el('h1', { textContent: 'Review' }),
+      el('span', { className: 'hint', textContent: "As it went out. It can't be changed now." })),
+    el('section', { className: 'card finish-review' }, ...detail(post, { readOnly: true })),
+    el('div', { className: 'finish-foot' }, el('span', { className: 'hint' }), back),
+  );
+}
+
+// "✓ Review" in the steps looks back from step 3.
+const reviewStep = document.querySelector('#steps .two');
+reviewStep.addEventListener('click', () => { if (state.step === 'finish' && finishPost() && !finish.review) showReview(true); });
+reviewStep.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); reviewStep.click(); } });
+
 export function renderFinish() {
   const root = $('finish-step');
+  // The Review step is a link only in step 3, and shows as current while looking back.
+  const canLook = state.step === 'finish' && Boolean(finishPost());
+  reviewStep.tabIndex = canLook ? 0 : -1;
+  if (canLook) reviewStep.setAttribute('role', 'button');
+  else reviewStep.removeAttribute('role');
+  document.body.dataset.lookback = canLook && finish.review ? 'review' : canLook ? 'finish' : '';
   if (state.step !== 'finish') return;
   const post = finishPost();
+  if (post && finish.review) return renderReview(root, post);
   if (!post) {
     root.replaceChildren(el('p', { className: 'hint', textContent: schedule.error || (schedule.loaded ? "This post isn't on the laptop any more." : 'Loading…') }), nextButton());
     return;
   }
   const cards = finishCards(post);
   const left = cards.filter((c) => !c.mark);
+  // One card open at a time: the one opened by hand, else the first not done.
+  const open = left.find((c) => c.id === finish.openId) ?? left[0];
   const skipRest = el('button', { type: 'button', className: 'link', textContent: 'Skip the rest' });
   skipRest.hidden = !left.length;
   skipRest.addEventListener('click', () => mark(post, Object.fromEntries(left.map((c) => [c.id, 'skipped']))));
   root.replaceChildren(
+    summaryLine(post),
     el('div', { className: 'finish-head' },
       el('h1', { textContent: 'Finish by hand' }),
       el('span', { className: 'hint', textContent: cards.length ? `${cards.length - left.length} of ${cards.length} done` : '' }),
       skipRest),
     ...(finish.error ? [el('p', { className: 'status err', textContent: finish.error })] : []),
-    ...(cards.length ? cards.map((c) => (c.mark ? doneCard(post, c) : openCard(post, c))) : [el('p', { className: 'hint', textContent: 'Nothing to post by hand for this one.' })]),
+    ...(cards.length ? cards.map((c) => (c.mark ? doneCard(post, c) : c === open ? openCard(post, c) : closedCard(c))) : [el('p', { className: 'hint', textContent: 'Nothing to post by hand for this one.' })]),
     el('div', { className: 'finish-foot' },
       el('span', { className: 'hint', textContent: left.length ? "Leaving keeps what's left on this post in Posts, so you can finish later." : '✓ All done.' }),
       nextButton()),
@@ -192,6 +256,8 @@ function nextButton() {
   const next = el('button', { type: 'button', className: 'primary small', textContent: 'Write the next post' });
   next.addEventListener('click', () => {
     finish.id = null;
+    finish.review = false;
+    document.body.dataset.lookback = '';
     hooks.setStep('write');
     $('text').focus();
   });
