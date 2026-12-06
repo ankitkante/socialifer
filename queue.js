@@ -706,6 +706,7 @@ export function createQueue({ dir, publish, now = () => Date.now(), postingHours
     live.set(post.id, steps);
     const imported = [];
     let results;
+    let kept = [];
     try {
       const uploadIds = [];
       for (const [n, f] of post.files.entries()) {
@@ -727,9 +728,13 @@ export function createQueue({ dir, publish, now = () => Date.now(), postingHours
       const options = withUploadIds(post.options, uploadIds);
       // YouTube makes a scheduled video public at publishAt (it stays private until then).
       if (youtubeOnly) options.youtube = { ...options.youtube, publishAt: new Date(post.at).toISOString() };
+      // A web-page post keeps a copy of its video for Finish by hand, as when it goes now (server.js); once, on the
+      // leg that posts last (YouTube's early upload only counts when it's the only platform).
+      const keepVideos = post.source === 'web' && Boolean(post.finish) && (!youtubeOnly || post.platforms.length === 1);
       results = await publish(post.text, ids, media, options, subtitles, (event) => {
         if (event.type === 'status') steps[event.id] = { step: event.step, progress: event.progress ?? null };
-      }, { from: label(post).toLowerCase() });
+        if (event.type === 'substack') kept = event.files;
+      }, { from: label(post).toLowerCase(), keepVideos });
     } catch (err) {
       log.error(`${label(post)} couldn't be prepared`, err?.stack ?? String(err));
       results = ids.map((id) => resultFor(id, "The laptop couldn't prepare this post's files. The details are in the terminal."));
@@ -739,6 +744,11 @@ export function createQueue({ dir, publish, now = () => Date.now(), postingHours
       for (const id of imported) await deleteMedia(id).catch(() => {});
     }
     post.results = [...(post.results ?? []).filter((r) => !ids.includes(r.id)), ...results];
+    if (kept.length) {
+      // Every card was already marked (Skip the rest before the post went out): nothing will ask for the copy.
+      if (finishCards(post).every((c) => c.mark)) for (const file of kept) await deleteKept(file);
+      else post.finish.kept = [...(post.finish.kept ?? []), ...kept];
+    }
     if (youtubeOnly) {
       post.youtube = 'done';
       post.youtubeAt = now();
