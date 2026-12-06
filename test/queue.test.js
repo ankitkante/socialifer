@@ -213,8 +213,11 @@ async function scheduleQueue(saved) {
   const q = createQueue({
     dir: pathToFileURL(`${folder}/`),
     now: () => NOW,
-    publish: async (text, ids, media, options) => {
-      posted.push({ text, ids, options });
+    publish: async (text, ids, media, options, subtitles, onEvent, opts = {}) => {
+      posted.push({ text, ids, options, keepVideos: Boolean(opts.keepVideos) });
+      // As publish() does for a web-page post's video: a copy saved for Finish by hand. A path outside the kept-videos
+      // folder, so deleting it (deleteKept) never touches a real file.
+      if (opts.keepVideos && media.some((m) => m.type.startsWith('video/'))) onEvent({ type: 'substack', files: [join(tmpdir(), `kept-${ids.join('-')}.mp4`)] });
       return ids.map((id) => ({ id, name: id, ok: true, url: `https://example.com/${id}`, warnings: [], error: null }));
     },
   });
@@ -328,5 +331,65 @@ test('posts from before scheduling are read as phone posts that went when ready'
   assert.equal(s.source, 'phone');
   assert.equal(s.kind, 'text');
   assert.equal(s.postedAt, at(10, 9));
+  await done();
+});
+
+// ---- Finish by hand on scheduled web-page posts ----
+
+const webVideo = (extra) => saved({
+  ...videoFiles, source: 'web', when: 'picked', at: at(19, 15), finish: { cards: ['substack', 'reddit'], marks: {}, kept: [] }, ...extra,
+});
+const waitDone = async (q, id) => {
+  for (let i = 0; i < 100 && q.status([id])[0].state !== 'done'; i++) await new Promise((resolve) => setTimeout(resolve, 10));
+};
+
+test('a scheduled web-page video keeps a copy for Finish by hand when it goes out', async () => {
+  const post = webVideo();
+  const { q, posted, done } = await scheduleQueue([post]);
+  await q.postNow(post.id);
+  await waitDone(q, post.id);
+  assert.deepEqual(posted.map((p) => p.keepVideos), [true]);
+  assert.deepEqual(q.status([post.id])[0].finish.kept, [join(tmpdir(), 'kept-x.mp4')]);
+  await done();
+});
+
+test('no copy is kept when every card was marked before the post went out', async () => {
+  const post = webVideo({ finish: { cards: ['substack', 'reddit'], marks: { substack: 'skipped', reddit: 'skipped' }, kept: [] } });
+  const { q, done } = await scheduleQueue([post]);
+  await q.postNow(post.id);
+  await waitDone(q, post.id);
+  assert.deepEqual(q.status([post.id])[0].finish.kept, []);
+  await done();
+});
+
+test("YouTube's early upload keeps no copy; the copy comes when the rest go out", async () => {
+  const post = webVideo({ platforms: ['youtube', 'x'], youtube: 'pending', options: { youtube: { title: 'T' } } });
+  const { q, posted, done } = await scheduleQueue([post]);
+  assert.deepEqual(posted.map((p) => [p.ids, p.keepVideos]), [[['youtube'], false]]);
+  await q.postNow(post.id);
+  await waitDone(q, post.id);
+  assert.deepEqual(posted.map((p) => [p.ids, p.keepVideos]), [[['youtube'], false], [['x'], true]]);
+  assert.equal(q.status([post.id])[0].finish.kept.length, 1);
+  await done();
+});
+
+test('phone posts keep no copy on the laptop (the phone shares its own files)', async () => {
+  const post = saved({ ...videoFiles, when: 'picked', at: at(19, 15) });
+  const { q, posted, done } = await scheduleQueue([post]);
+  await q.postNow(post.id);
+  await waitDone(q, post.id);
+  assert.deepEqual(posted.map((p) => p.keepVideos), [false]);
+  await done();
+});
+
+test('marking every card lets the saved copies go; a post without a checklist refuses marks', async () => {
+  const post = webVideo();
+  const phone = saved({ text: 'From the phone' });
+  const { q, done } = await scheduleQueue([post, phone]);
+  await q.postNow(post.id);
+  await waitDone(q, post.id);
+  assert.equal((await q.mark(post.id, { substack: 'posted' })).finish.kept.length, 1);
+  assert.deepEqual((await q.mark(post.id, { reddit: 'skipped' })).finish.kept, []);
+  await assert.rejects(q.mark(phone.id, { substack: 'posted' }), /no Finish by hand list/);
   await done();
 });

@@ -223,6 +223,8 @@ test('serves a logo for every platform and nothing else from /icons/', async () 
     assert.equal(res.status, 200, p.id);
     assert.equal(res.headers.get('content-type'), 'image/svg+xml');
   }
+  // Finish by hand's cards show the platforms posted by hand too.
+  for (const id of ['substack', 'reddit']) assert.equal((await fetch(`${base}/icons/${id}.svg`)).status, 200, id);
   assert.equal((await fetch(`${base}/icons/unknown.svg`)).status, 404);
   assert.equal((await fetch(`${base}/icons/..%2Fserver.svg`)).status, 404);
 });
