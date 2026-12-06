@@ -4,6 +4,7 @@
 import { Directory, File, Paths } from 'expo-file-system';
 import { bytesToHex } from '@noble/hashes/utils.js';
 import { getRandomBytes } from 'expo-crypto';
+import { cardsLeft } from '../../public/finish.js';
 import { fieldImages } from './options';
 import { log, short } from './log';
 
@@ -107,8 +108,9 @@ const MEDIA_KEEP_MS = 7 * 24 * 60 * 60 * 1000;
 export function pruneOldMedia() {
   for (const post of listPosts()) {
     const allPosted = post.state === 'done' && post.results?.length && post.results.every((r) => r.ok);
-    // Kept until the Substack reminder is done, since its Share button sends these files.
-    if (!allPosted || !post.substackDone || post.mediaRemoved || !post.media.length || Date.now() - (post.finishedAt ?? 0) < MEDIA_KEEP_MS) continue;
+    // Kept until Finish by hand is done, since Substack's Share sends these files (substackDone: posts from before it).
+    const finished = post.finish ? !cardsLeft(post).length : post.substackDone;
+    if (!allPosted || !finished || post.mediaRemoved || !post.media.length || Date.now() - (post.finishedAt ?? 0) < MEDIA_KEEP_MS) continue;
     for (const item of [...post.media, ...fieldImages(post)]) removeMedia(post, item);
     savePost({ ...post, mediaRemoved: true });
     log(`Post ${short(post.sendId)}: removed its media copies, a week after it went out everywhere`);
@@ -116,12 +118,14 @@ export function pruneOldMedia() {
 }
 
 // A new draft from any post, with its files copied, so the original keeps its own. Send again copies a finished post
-// for the platforms that failed, and keeps substackDone so a post already on Substack isn't reminded about again.
-// Duplicate (fresh: true) makes a new post, which gets its own reminder.
+// for the platforms that failed; the by-hand cards stay on the original, so the copy gets none. Duplicate (fresh: true)
+// makes a new post, which gets its own Finish by hand.
 export function copyPost(post, platforms, { fresh = false } = {}) {
   const copy = { ...post, id: newId(), platforms, state: 'draft', createdAt: Date.now() };
   for (const key of ['sendId', 'results', 'error', 'retryError', 'sent', 'files', 'handedAt', 'finishedAt', 'loggedPosting', 'mediaRemoved', 'todoDone', 'when', 'at', 'moved']) delete copy[key];
-  if (fresh) delete copy.substackDone;
+  delete copy.substackDone;
+  if (fresh) delete copy.finish;
+  else copy.finish = { cards: [], marks: {} };
   const dir = postDir(copy.id);
   dir.create({ intermediates: true });
   for (const item of [...post.media, ...fieldImages(post)]) mediaFile(post, item).copySync(new File(dir, item.file));

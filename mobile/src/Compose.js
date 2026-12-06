@@ -6,6 +6,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { problemsFor, adjustmentsFor, ownTextNote, formatDuration, platformLabel, postKind } from '../../public/rules.js';
 import { addMedia, canDeleteState, copyPost, deleteByHand, deletePost, loadSettings, mediaFile, newId, removeMedia, savePost, saveSettings } from './store';
 import Finished from './Finished';
+import { newFinish } from './Finish';
 import { optionsFor, withDefaults } from './options';
 import PlatformCard from './Fields';
 import { log, short } from './log';
@@ -15,7 +16,7 @@ import When, { takenSlots, whenChoice, whenLabel } from './When';
 
 const metaOf = (media) => media.map(({ name, type, size, duration }) => ({ name, type, size, duration }));
 
-// onPosted: Post was tapped (closes the post, then the Substack reminder opens); onOpen: shows another post, e.g. the copy made by Send again.
+// onPosted: Post was tapped (closes the post, then Finish by hand opens); onOpen: shows another post, e.g. the copy made by Send again.
 // schedule: the laptop's posts as last seen, plus this phone's not yet sent, for When's next free time and warnings.
 // Two steps, as on the web page: Write (text, files, where to post), then Review (each platform, previews, When).
 // onAct(post, 'cancel' | 'delete'): Cancel or Delete on the laptop, for a post it has (needs a connection).
@@ -145,7 +146,8 @@ export default function Compose({ initial, platforms, settings, schedule, connec
   const submit = () => {
     saveSettings({ ...loadSettings(), selected: post.platforms });
     const when = choice.mode === 'picked' ? { mode: 'picked', at: choice.at } : choice.mode === 'now' ? { mode: 'now', at: null } : { mode: 'auto', at: null };
-    const ready = { ...post, when, state: 'ready', sendId: newId(), error: null, readyAt: Date.now() };
+    // Finish by hand's checklist (Finish.js), with the by-hand platforms as the laptop last reported them.
+    const ready = { ...post, when, state: 'ready', sendId: newId(), error: null, readyAt: Date.now(), finish: post.finish ?? newFinish(platforms) };
     savePost(ready);
     // Each Post gives a new sendId, so a post edited after Post shows up in the logs under a new name; say which.
     const replaces = post.sendId ? ` (replaces post ${short(post.sendId)}, edited after Post)` : '';
@@ -310,6 +312,7 @@ export default function Compose({ initial, platforms, settings, schedule, connec
         {post.state === 'done' ? (
           <Finished
             post={post}
+            drawSlides={drawSlides}
             onUpdate={(changes) => { const next = { ...post, ...changes }; savePost(next); setPost(next); }}
             onSendAgain={(ids) => {
               const copy = copyPost(post, ids);

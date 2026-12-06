@@ -9,13 +9,20 @@ import { Checkbox, Chip, FAB, IconButton, Menu } from 'react-native-paper';
 import { Button, Screen, colors, Text, useToast } from './ui';
 import { tunnelProblem } from './status';
 import { BrandMark, PostLogo } from './Logo';
-import { needsFinishing } from './Substack';
+import { finishText } from './Finish';
 import { PostSheet, snippet, statusOf } from './Calendar';
 import { whenLabel } from './When';
 import { canDeleteState, copyPost, deleteByHand } from './store';
 import { log, short } from './log';
 
+// The post's state, then what's left to post by hand (Finish.js) once Post was tapped.
 function statusLine(post, live) {
+  const left = finishText(post);
+  const line = stateLine(post, live);
+  return left ? `${line} · ${left}` : line;
+}
+
+function stateLine(post, live) {
   if (post.state === 'draft') return post.error ? `Draft · the laptop refused it: ${post.error}` : 'Draft';
   if (post.state === 'ready') {
     const at = post.when?.mode === 'picked' ? ` · for ${whenLabel(post.when.at)}` : '';
@@ -36,7 +43,7 @@ function statusLine(post, live) {
   if (post.state === 'cancelled') return "Cancelled · it didn't go out";
   const ok = (post.results ?? []).filter((r) => r.ok).length;
   const failed = (post.results ?? []).length - ok;
-  return `Finished · ${ok} posted${failed ? `, ${failed} failed` : ''}${needsFinishing(post) ? ' · Finish by hand' : ''}`;
+  return `Finished · ${ok} posted${failed ? `, ${failed} failed` : ''}`;
 }
 
 // A laptop post that isn't on this phone: its status as Calendar says it, and where it came from.

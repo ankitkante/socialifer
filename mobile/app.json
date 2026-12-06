@@ -41,6 +41,13 @@
       ],
       "expo-secure-store",
       "expo-sharing",
+      [
+        "expo-media-library",
+        {
+          "savePhotosPermission": "Finish by hand saves Instagram slides to your gallery.",
+          "granularPermissions": ["photo"]
+        }
+      ],
       "./plugins/allow-http.js",
       "./plugins/arm64-only.js",
       "./plugins/app-category.js",

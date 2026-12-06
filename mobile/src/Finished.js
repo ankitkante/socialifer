@@ -1,13 +1,12 @@
 // What a finished post shows: each platform's result (links open the post), Send again for the ones that failed,
-// and "Finish by hand": posting it on Substack by hand (no API, see AGENTS.md) and platforms' own items.
+// and its Finish by hand cards (Finish.js), to carry on with what's left.
 import { Linking, Pressable, StyleSheet, View } from 'react-native';
-import { FinishByHand, needsFinishing } from './Substack';
+import { FinishCards } from './Finish';
 import { Button, colors, Text } from './ui';
 
-export default function Finished({ post, onUpdate, onSendAgain }) {
+export default function Finished({ post, drawSlides, onUpdate, onSendAgain }) {
   const results = post.results ?? [];
   const failed = results.filter((r) => !r.ok);
-  const anyPosted = results.some((r) => r.ok);
   // An unknown result may still have gone out; the message says to check before sending again.
   const unknown = failed.some((r) => /unknown|stopped while posting|no longer has/.test(r.error ?? ''));
 
@@ -37,11 +36,9 @@ export default function Finished({ post, onUpdate, onSendAgain }) {
         </View>
       ) : null}
 
-      {anyPosted ? (!needsFinishing(post) ? <Text style={styles.note}>✓ Finish by hand: done</Text> : (
-        <View style={styles.reminder}>
-          <FinishByHand post={post} onDone={() => onUpdate({ substackDone: true, todoDone: true })} />
-        </View>
-      )) : null}
+      <View style={styles.reminder}>
+        <FinishCards post={post} drawSlides={drawSlides} onSave={(next) => onUpdate(next)} />
+      </View>
     </View>
   );
 }

@@ -11,7 +11,7 @@ import { deletePost, listPosts, loadPlatforms, loadSchedule, loadSettings, newId
 import Compose from './src/Compose';
 import Posts from './src/Posts';
 import Calendar, { withPhonePosts } from './src/Calendar';
-import { FinishByHandDialog, todosOf } from './src/Substack';
+import { FinishScreen } from './src/Finish';
 import { Button, FONTS, Screen, ToastProvider, colors, theme, Text } from './src/ui';
 import { log, logErrors, readLog, short, unsentLog } from './src/log';
 import { statusLines, tunnelProblem } from './src/status';
@@ -51,8 +51,6 @@ function Main() {
   const [schedule, setSchedule] = useState(() => loadSchedule());
   const openId = useRef(null);
   const checkNow = useRef(null);
-  // The post just marked ready, whose "Finish by hand" dialog opens once it's dealt with (see reminderFor).
-  const [remind, setRemind] = useState(null);
 
   const refresh = useCallback(() => setPosts(listPosts()), []);
 
@@ -153,19 +151,15 @@ function Main() {
     post: { id: newId(), text: '', platforms: loadSettings().selected.filter((id) => platforms.some((p) => p.id === id && p.configured)), media: [], options: {}, state: 'draft', createdAt: Date.now() },
   });
 
-  // Post tapped: hand it over now rather than on the next 5-second check, so the reminder isn't kept waiting.
-  // Not paired yet: it's just saved, ready; Posts says the phone isn't paired.
+  // Post tapped: hand it over now rather than on the next 5-second check, and open Finish by hand (Finish.js).
+  // A post that goes now while the laptop is connected shows its results first; otherwise the cards come straight
+  // away. Not paired yet: it's just saved, ready; Posts says the phone isn't paired.
   const posted = useCallback((post) => {
-    setRemind(post.id);
     openId.current = null;
-    close();
+    refresh();
+    setScreen({ name: 'finish', id: post.id, waitFirst: post.when?.mode === 'now' && connection.state === 'connected' });
     checkNow.current?.();
-  }, [close]);
-
-  const reminding = reminderFor(posts.find((p) => p.id === remind), connection);
-  useEffect(() => {
-    if (remind && reminding === null) setRemind(null);
-  }, [remind, reminding]);
+  }, [refresh, connection.state]);
 
   if (pairing === undefined || (!fontsLoaded && !fontError)) return <View style={styles.blank} />;
   if (screen.name === 'pair') {
@@ -204,6 +198,18 @@ function Main() {
     />
   );
   const connected = connection.state === 'connected';
+  const drawSlides = connected ? (body) => call(pairing, 'POST', '/app/slides', { json: body, timeoutMs: body.full ? 60000 : 20000 }) : null;
+  if (screen.name === 'finish') {
+    const post = posts.find((p) => p.id === screen.id) ?? readPost(screen.id);
+    if (!post) return null;
+    return (
+      <View style={styles.fill}>
+        <FinishScreen post={post} live={live[post.id]} connected={connected} paired={!!pairing} waitFirst={screen.waitFirst} drawSlides={drawSlides}
+          onSave={(next) => { savePost(next); refresh(); }} onClose={close} />
+        <StatusBar style="dark" />
+      </View>
+    );
+  }
   // The laptop's schedule plus this phone's posts it doesn't have yet, for Calendar, the day strip and Move.
   const allPosts = { ...schedule, posts: withPhonePosts(schedule.posts, posts) };
   if (screen.name === 'compose') {
@@ -211,7 +217,7 @@ function Main() {
       <View style={styles.fill}>
         <Compose key={screen.post.id} initial={screen.post} platforms={platforms} settings={loadSettings()} schedule={allPosts.posts}
           connected={connected} onAct={actOnOwn} onClose={close} onPosted={posted} onOpen={(post) => setScreen({ name: 'compose', post })}
-          drawSlides={connected ? (body) => call(pairing, 'POST', '/app/slides', { json: body, timeoutMs: 20000 }) : null} />
+          drawSlides={drawSlides} />
       </View>
     );
   }
@@ -241,14 +247,6 @@ function Main() {
         onChange={refresh}
       />
       {tabs}
-      {reminding ? (
-        <FinishByHandDialog
-          post={reminding}
-          paired={Boolean(pairing)}
-          // Results usually come later; if they're already here, their items were shown too.
-          onDone={() => { savePost({ ...reminding, substackDone: true, ...(todosOf(reminding).length && { todoDone: true }) }); setRemind(null); refresh(); }}
-        />
-      ) : null}
       <StatusBar style="dark" />
     </View>
   );
@@ -270,15 +268,6 @@ function Tabs({ current, onTab }) {
       style={styles.tabs}
     />
   );
-}
-
-// The "Finish by hand" dialog opens once the post has been dealt with: handed to the laptop when it's connected,
-// or saved here when it isn't. It doesn't wait for the platforms. Returns the post to remind about, false to
-// keep waiting, or null when there's nothing to remind about (refused, deleted, or already done).
-function reminderFor(post, connection) {
-  if (!post || post.substackDone || post.state === 'draft' || post.state === 'cancelled') return null;
-  if (post.state === 'handed' || post.state === 'done' || post.retryError) return post;
-  return connection.state === 'away' || connection.state === 'unpaired' ? post : false;
 }
 
 function Laptop({ pairing, connection, platforms, onBack, onPair, onUnpair, onLog }) {
