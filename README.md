@@ -154,7 +154,7 @@ When YouTube is selected, its tab also has the title, visibility (private unless
 - **X** has no free API plan for new developer accounts (pay-per-use since February 2026). Buy credits at [console.x.com](https://console.x.com) before posting; a post costs about $0.01. Set the app permissions to **Read and write** *before* generating the access token.
   - **More X accounts:** run `npm run x-auth`, with X signed in as the other account in your browser (a private window is easiest), click **Authorize app**, and type the PIN it shows. Restart the server, then choose the account under **Account** in X's settings. All accounts share the same app and credits.
 - **LinkedIn** API versions expire after about a year. If you see a version error, set `LINKEDIN_VERSION` to a recent `YYYYMM` value.
-- **Substack** isn't supported: it has no official API for posting, and its website blocks Notes posted from outside a browser. After Post, a dialog reminds you to post it on Substack yourself, with a button that copies the text. For a video post it opens once every platform has finished, with the path of a copy saved in `Videos\Socialifer` in your user folder (the one X got, with any burned-in subtitles). The copy is deleted when you click Done.
+- **Substack** isn't supported: it has no official API for posting, and its website blocks Notes posted from outside a browser. After Post, a dialog reminds you to post it on Substack yourself, with a button that copies the text. For a video post it opens once every platform has finished, with the path of a copy saved in `Socialifer/videos` in your user folder (the one X got, with any burned-in subtitles). The copy is deleted when you click Done.
 
 ## Ideas for later
 
