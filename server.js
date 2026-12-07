@@ -12,6 +12,7 @@ import { checkGenerator, NOT_SET, queueJob, getJob, stopJob, watch, finished, st
 import { canCompress, describe, publish, failureMessage } from './publish.js';
 import { startPhoneServer } from './phone.js';
 import { createQueue, moveOldPosts, postsDir, postsUrl } from './queue.js';
+import { createDrafts, draftsUrl } from './drafts.js';
 import { laptopStatus } from './status.js';
 import { previewSlides } from './slides.js';
 import { BY_HAND } from './public/finish.js';
@@ -32,6 +33,9 @@ const moved = process.env.POSTS_DIR?.trim() ? 0 : await moveOldPosts(new URL('./
 if (moved) log.info(`Moved ${moved} post${moved > 1 ? 's' : ''} from queue/ to ${postsDir()}`);
 const queue = createQueue({ dir: postsUrl(), publish });
 await queue.load();
+// The page's drafts, next to the posts (DRAFTS_DIR); the app keeps its own on the phone.
+const drafts = createDrafts({ dir: draftsUrl() });
+await drafts.load();
 
 const STATIC_FILES = {
   '/': { file: 'public/index.html', type: 'text/html; charset=utf-8' },
@@ -313,6 +317,25 @@ const server = http.createServer(async (req, res) => {
       if (req.method === 'POST' && action === '/now') return sendJson(res, 200, await queue.postNow(id));
       if (req.method === 'POST' && action === '/delete') return sendJson(res, 200, await queue.deleteForever(id));
       if (req.method === 'POST' && action === '/finish') return sendJson(res, 200, { post: await queue.mark(id, body?.marks) });
+    }
+
+    // The page's drafts (drafts.js): listed in Posts, saved as you type, and opened back into Write.
+    if (req.method === 'GET' && pathname === '/api/drafts') {
+      return sendJson(res, 200, { drafts: drafts.list() });
+    }
+    if (req.method === 'POST' && pathname === '/api/drafts') {
+      requireType(req, (t) => t.startsWith('application/json'), 'Content-Type must be application/json');
+      return sendJson(res, 201, await drafts.save(null, await readJsonBody(req)));
+    }
+    const draft = /^\/api\/drafts\/([a-f0-9]{32})(\/open)?$/.exec(pathname);
+    if (draft && req.method === 'DELETE' && !draft[2]) {
+      await drafts.remove(draft[1]);
+      return sendJson(res, 200, { ok: true });
+    }
+    if (draft && ((req.method === 'PUT' && !draft[2]) || (req.method === 'POST' && draft[2]))) {
+      requireType(req, (t) => t.startsWith('application/json'), 'Content-Type must be application/json');
+      const body = await readJsonBody(req);
+      return sendJson(res, 200, draft[2] ? await drafts.open(draft[1]) : await drafts.save(draft[1], body));
     }
 
     sendJson(res, 404, { error: 'Not found' });

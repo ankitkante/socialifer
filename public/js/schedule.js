@@ -4,7 +4,7 @@
 import { $, el, logo, truncate } from './dom.js';
 import { formatTime, formatDay, problemsFor, platformLabel, accountOf, sideBySide, SCHEDULE } from '/rules.js';
 import { FIELDS, fieldsOf } from '/fields.js';
-import { state } from './state.js';
+import { state, hooks } from './state.js';
 import { accountPicker, dropdown } from './fields.js';
 import { schedule, loadSchedule, timeOf, whenLabel, picker, dayValue, timeValue, fromInputs } from './when.js';
 import { finishCards, finishLabel } from '/finish.js';
@@ -16,6 +16,7 @@ let openId = null; // the post shown in the side panel
 let note = ''; // what the last change said (YouTube keeps its own time…)
 let filter = 'all'; // Posts: all, waiting, finished or cancelled
 let source = 'all'; // Posts: all, web (this page) or phone (the app)
+let postsMessage = ''; // what the last draft action said (Saved as a draft.)
 
 function mondayOf(ms) {
   const d = new Date(ms);
@@ -31,6 +32,7 @@ const addDays = (ms, n) => { const d = new Date(ms); d.setDate(d.getDate() + n);
 const youtubeAhead = (p) => p.youtube === 'done' && p.state === 'waiting';
 
 function statusOf(p) {
+  if (p.state === 'draft') return { className: 'draft', text: 'Draft' };
   if (p.state === 'cancelled') return { className: 'cancelled', text: 'Cancelled' };
   if (p.state === 'waiting') return { className: 'waiting', text: p.at <= Date.now() ? 'Going out now' : 'Waiting' };
   if (p.state === 'posting') return { className: 'posting', text: 'Posting' };
@@ -358,10 +360,12 @@ $('calendar-next').addEventListener('click', () => { weekStart = addDays(weekSta
 $('calendar-today').addEventListener('click', () => { weekStart = mondayOf(Date.now()); renderCalendar(); });
 
 // ---- Posts: two filter dropdowns, status (All, Waiting, Finished, Cancelled) and where it was written (a dropdown
-// each, as Gmail and Drive do), waiting soonest first, the rest newest first. The app has the same, plus Drafts. ----
+// each, as Gmail and Drive do): drafts first (this page's; the app's stay on the phone), then waiting soonest first,
+// the rest newest first. A draft opens in Write, as in the app. ----
 
 const FILTERS = [
   ['all', 'All', () => true],
+  ['drafts', 'Drafts', (p) => p.state === 'draft'],
   ['waiting', 'Waiting', (p) => p.state === 'waiting' || p.state === 'posting'],
   ['finished', 'Finished', (p) => p.state === 'done' || p.state === 'unknown'],
   ['cancelled', 'Cancelled', (p) => p.state === 'cancelled'],
@@ -379,36 +383,43 @@ function row(p) {
     el('span', { className: 'row-text', textContent: snippet(p, 140) }),
     el('span', { className: `row-status ${status.className}` },
       logos(p),
-      `${status.className === 'ok' ? '✓ ' : ''}${Number.isFinite(t) ? whenLabel(t) : ''} · ${status.text}`,
+      p.state === 'draft' ? status.text : `${status.className === 'ok' ? '✓ ' : ''}${Number.isFinite(t) ? whenLabel(t) : ''} · ${status.text}`,
       ...(p.state !== 'cancelled' && finishLabel(p) ? [el('span', { className: 'finish-badge', textContent: finishLabel(p) })] : [])));
-  button.addEventListener('click', () => { openId = p.id; note = ''; render(); });
+  button.addEventListener('click', () => {
+    if (p.state === 'draft') return hooks.openDraft(p.id);
+    openId = p.id; note = ''; render();
+  });
   return button;
 }
 
 export function renderPosts() {
   const waitingFirst = (a, b) => {
+    const da = a.state === 'draft';
+    if (da !== (b.state === 'draft')) return da ? -1 : 1;
+    if (da) return b.editedAt - a.editedAt;
     const wa = a.state === 'waiting' || a.state === 'posting';
     const wb = b.state === 'waiting' || b.state === 'posting';
     if (wa !== wb) return wa ? -1 : 1;
     return wa ? a.at - b.at : (at(b) ?? 0) - (at(a) ?? 0);
   };
-  $('posts-note').textContent = schedule.error || 'Waiting posts are kept on the laptop and can be changed until they go out.';
+  $('posts-note').textContent = schedule.error || postsMessage || 'Waiting posts are kept on the laptop and can be changed until they go out.';
   const testOf = (list, id) => list.find(([key]) => key === id)[2];
   // "Status: All ▾": the page's dropdown, as X's Account picker (fields.js). Each choice says how many posts it
   // has, counted among those the other dropdown lets through.
   const menu = (title, list, current, pick, others) => dropdown(
-    list.map(([id, label, test]) => ({ id, label, count: schedule.posts.filter((p) => others(p) && test(p)).length })),
+    list.map(([id, label, test]) => ({ id, label, count: [...schedule.drafts, ...schedule.posts].filter((p) => others(p) && test(p)).length })),
     current, (id) => { pick(id); renderPosts(); }, { title, className: `filter${current === 'all' ? '' : ' on'}` });
   const bySource = testOf(SOURCES, source);
   const byStatus = testOf(FILTERS, filter);
-  const shown = schedule.posts.filter((p) => byStatus(p) && bySource(p)).sort(waitingFirst);
+  const all = [...schedule.drafts, ...schedule.posts];
+  const shown = all.filter((p) => byStatus(p) && bySource(p)).sort(waitingFirst);
   $('post-lists').replaceChildren(
     el('div', { className: 'filter-pills' },
       menu('Status', FILTERS, filter, (id) => { filter = id; }, bySource),
       menu('From', SOURCES, source, (id) => { source = id; }, byStatus)),
     shown.length
     ? el('div', { className: 'post-rows' }, ...shown.map(row))
-    : el('p', { className: 'hint', textContent: filter === 'all' && source === 'all' ? 'No posts yet. Posts you schedule or post show here.' : 'Nothing here.' }));
+    : el('p', { className: 'hint', textContent: filter === 'all' && source === 'all' ? 'No posts yet. Drafts, and posts you schedule or post, show here.' : 'Nothing here.' }));
   showDetail($('posts-detail'));
 }
 
@@ -416,3 +427,9 @@ function render() {
   if (state.view === 'calendar') renderCalendar();
   if (state.view === 'posts') renderPosts();
 }
+
+// Drafts' messages in Posts (drafts.js): Saved as a draft, Deleted the draft, or why one didn't open.
+hooks.postsNote = (message) => {
+  postsMessage = message;
+  if (state.view === 'posts') renderPosts();
+};

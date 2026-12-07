@@ -10,6 +10,7 @@ import { join } from 'node:path';
 
 const logDir = mkdtempSync(join(tmpdir(), 'sp-logs-'));
 const postsDir = mkdtempSync(join(tmpdir(), 'sp-posts-'));
+const draftsDir = mkdtempSync(join(tmpdir(), 'sp-drafts-'));
 
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
 
@@ -51,7 +52,7 @@ before(async () => {
   // No platform credentials: an empty env keeps a developer's .env out of the test.
   server = spawn(process.execPath, [fileURLToPath(new URL('../server.js', import.meta.url))], {
     // LOG_DIR keeps the test's log lines out of the real logs/.
-    env: { PORT: String(port), PHONE_PORT: 'off', LOG_DIR: logDir, POSTS_DIR: postsDir, SystemRoot: process.env.SystemRoot },
+    env: { PORT: String(port), PHONE_PORT: 'off', LOG_DIR: logDir, POSTS_DIR: postsDir, DRAFTS_DIR: draftsDir, SystemRoot: process.env.SystemRoot },
     stdio: ['ignore', 'pipe', 'inherit'],
   });
   await new Promise((resolve) => server.stdout.on('data', (d) => d.toString().includes('running') && resolve()));
@@ -61,6 +62,7 @@ after(() => {
   server.kill();
   rmSync(logDir, { recursive: true, force: true });
   rmSync(postsDir, { recursive: true, force: true });
+  rmSync(draftsDir, { recursive: true, force: true });
 });
 
 test('serves the page, the shared rules and the platform list', async () => {
@@ -348,4 +350,40 @@ test('a scheduled post gets a Finish by hand list too', async () => {
   const created = await (await json('POST', '/api/schedule', { text: 'Scheduled by hand', platforms: ['x'], when: 'picked', at })).json();
   assert.deepEqual(created.finish, { cards: ['instagram', 'substack', 'reddit'], marks: {}, kept: [] });
   await json('POST', `/api/schedule/${created.id}/delete`, {});
+});
+
+test('saves a draft from the page, keeps its files, opens it again and deletes it', async () => {
+  const { id: image } = await (await upload(PNG, 'image/png', 'photo.png')).json();
+  const page = { items: [{ file: 0, subs: [] }], overrides: { x: 'Just for X' } };
+
+  // Like the other write endpoints, a cross-site form post is refused.
+  assert.equal((await fetch(`${base}/api/drafts`, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: '{}' })).status, 415);
+  assert.equal((await json('POST', '/api/drafts', { text: 'Hi', platforms: ['nope'] })).status, 400);
+  assert.equal((await json('POST', '/api/drafts', { text: 'Hi', files: ['f'.repeat(32)] })).status, 400);
+
+  const created = await json('POST', '/api/drafts', { text: 'Half written', platforms: ['x'], files: [image], page });
+  assert.equal(created.status, 201);
+  const draft = await created.json();
+  assert.equal(draft.state, 'draft');
+  assert.equal(draft.kind, 'image');
+  assert.deepEqual(draft.options, { x: { text: 'Just for X' } });
+
+  // Its copy outlives the upload; saving again without the upload in uploads/ keeps the draft's own file.
+  await fetch(`${base}/api/media/${image}`, { method: 'DELETE' });
+  const saved = await json('PUT', `/api/drafts/${draft.id}`, { text: 'Nearly done', platforms: ['x'], files: [image], page });
+  assert.equal(saved.status, 200);
+  const { drafts } = await (await fetch(`${base}/api/drafts`)).json();
+  assert.equal(drafts.find((d) => d.id === draft.id).text, 'Nearly done');
+  // Drafts aren't posts: not in the schedule (Calendar, the slot rules, the phone).
+  assert.ok(!(await (await fetch(`${base}/api/schedule`)).json()).posts.some((p) => p.id === draft.id));
+
+  const opened = await (await json('POST', `/api/drafts/${draft.id}/open`, {})).json();
+  assert.equal(opened.text, 'Nearly done');
+  assert.deepEqual(opened.page, page);
+  assert.equal(opened.uploads.length, 1);
+  const file = await fetch(`${base}/media/${opened.uploads[0].id}`);
+  assert.deepEqual(Buffer.from(await file.arrayBuffer()), PNG);
+
+  assert.equal((await fetch(`${base}/api/drafts/${draft.id}`, { method: 'DELETE' })).status, 200);
+  assert.equal((await json('PUT', `/api/drafts/${draft.id}`, { text: 'Gone' })).status, 404);
 });

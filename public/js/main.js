@@ -8,7 +8,8 @@ import { renderPreview, hasPreview } from './previews.js';
 import {
   addSubtitles, forgetSubtitles, initSubtitles, renderStrip, renderChoice, subtitleStatus, generating,
 } from './subtitles.js';
-import { setStatus, setPhase, edited, renderPanel, post, schedulePost } from './panel.js';
+import { setStatus, setPhase, edited, renderPanel, post, schedulePost, startNextPost } from './panel.js';
+import { watchDraft, renderDraftActions, openDraft } from './drafts.js';
 import { initTheme, startStatus } from './status.js';
 import { loadSchedule, renderWhen, whenChoice } from './when.js';
 import { renderCalendar, renderPosts } from './schedule.js';
@@ -348,6 +349,8 @@ function update() {
   renderPanel(readiness, { blocked: issueCount > 0, reason, reasonIsError: issueCount > 0 || uploadsFailed() || Boolean(timeError), note, generating: making });
   renderStrip();
   renderFinish();
+  renderDraftActions();
+  watchDraft();
 }
 
 // ---- Wiring ----
@@ -360,6 +363,8 @@ hooks.addSubtitles = addSubtitles;
 hooks.forgetSubtitles = forgetSubtitles;
 hooks.setStep = setStep;
 hooks.setView = (view) => setView(view);
+hooks.startNextPost = startNextPost;
+hooks.openDraft = openDraft;
 hooks.scheduleChanged = () => {
   if (state.view === 'calendar') renderCalendar();
   if (state.view === 'posts') renderPosts();

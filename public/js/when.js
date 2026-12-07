@@ -5,13 +5,15 @@ import { nextFreeTime, slotProblems, outsideHours, dayStrip, formatTime, formatD
 import { state, hooks } from './state.js';
 
 // The laptop's posts, refreshed when the Review step, the Calendar or Posts open, and every minute while they show.
-export const schedule = { posts: [], loaded: false, error: '' };
+export const schedule = { posts: [], drafts: [], loaded: false, error: '' };
 
 export async function loadSchedule() {
   try {
-    const res = await fetch('/api/schedule');
-    if (!res.ok) throw new Error();
+    const [res, draftsRes] = await Promise.all([fetch('/api/schedule'), fetch('/api/drafts')]);
+    if (!res.ok || !draftsRes.ok) throw new Error();
     schedule.posts = (await res.json()).posts;
+    // The page's drafts, for Posts only (they have no time, so the Calendar and the slot rules leave them out).
+    schedule.drafts = (await draftsRes.json()).drafts;
     schedule.loaded = true;
     schedule.error = '';
   } catch {

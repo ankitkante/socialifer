@@ -111,6 +111,11 @@
     <div class="when" id="when" hidden></div>
     <button class="primary" id="post" disabled><span id="post-label">Post</span> <kbd>Ctrl ↵</kbd></button>
     <p class="reason" id="post-reason" hidden></p>
+    <!-- Write step: the post is saved as a draft as you type; these say so and go to Posts (drafts.js). -->
+    <div class="draft-actions" id="draft-actions" hidden>
+      <button class="secondary" id="save-draft" type="button">Save as draft</button>
+      <button class="secondary danger" id="delete-draft" type="button" hidden>Delete draft</button>
+    </div>
     <p class="status" id="status"></p>
     <!-- After posting: on to step 3 once everything posted, or without the platforms that failed (panel.js). -->
     <button class="primary" id="to-finish" type="button" hidden>Next: Finish by hand →</button>

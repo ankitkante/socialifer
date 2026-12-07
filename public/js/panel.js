@@ -6,6 +6,7 @@ import { clearMedia } from './uploads.js';
 import { subtitlesForPost, subtitleOption } from './subtitles.js';
 import { loadSchedule, whenLabel } from './when.js';
 import { openFinish } from './byhand.js';
+import { leaveDraft, draftPosted } from './drafts.js';
 
 // The laptop's id for the post just posted, so Retry updates it and Finish by hand opens it.
 let lastPost = null;
@@ -164,8 +165,10 @@ function postBody(targets, text, retryOf = null) {
   };
 }
 
-// Clears the composer for the next post: no text, files or one-off settings (remembered ones stay).
-function startNextPost() {
+// Clears the composer for the next post: no text, files or one-off settings (remembered ones stay). A draft that
+// was open stays saved as it was.
+export function startNextPost() {
+  leaveDraft();
   $('text').value = '';
   $('text').dispatchEvent(new Event('autosize'));
   state.overrides = {};
@@ -193,6 +196,7 @@ export async function schedulePost(targets, text, choice) {
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data.error || `The server returned an error (HTTP ${res.status}). Check the terminal.`);
     state.posting = false;
+    draftPosted();
     startNextPost();
     setPhase('ready');
     setStatus(`Scheduled for ${whenLabel(data.at)}. It's in Calendar and Posts.`);
@@ -258,6 +262,8 @@ export async function post(targets, text) {
   }
 
   state.posting = false;
+  // It's out (even if some platforms failed: a retry is of the saved post), so it's no longer a draft.
+  draftPosted();
   const failed = rows.filter((r) => r.state === 'fail');
   const warnings = rows.reduce((n, r) => n + (r.warnings?.length ?? 0), 0);
   const warned = warnings ? `, with ${warnings} warning${warnings > 1 ? 's' : ''}` : '';

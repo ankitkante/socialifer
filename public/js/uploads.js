@@ -66,6 +66,15 @@ export async function addFiles(files, target = null) {
   }
 }
 
+// A file from a draft, already in uploads/ (the laptop copied it back when the draft was opened): no upload, just
+// its preview. subs: its subtitles, as subtitles.js keeps them.
+export function restoreItem(file, id, subs = {}) {
+  const item = { key: crypto.randomUUID(), file, preview: URL.createObjectURL(file), status: 'done', progress: 1, id, subs };
+  state.items.push(item);
+  makeThumbnail(item);
+  return item;
+}
+
 function upload(item) {
   const xhr = new XMLHttpRequest();
   item.xhr = xhr;

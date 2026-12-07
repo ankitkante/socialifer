@@ -117,6 +117,10 @@ What has been tried live, and what's still to try. Offline checks (`npm test`) a
 
 ## Tested live
 
+### Web drafts (2026-12-07, web page)
+
+- Saved as you type; a reload starts an empty Write and the draft is in Posts → Drafts; Save as draft, opening a draft and Delete draft; posting it removes it.
+
 ### Finish by hand as step 3 (2026-12-07, web page and app)
 
 - **Web page:** Post now shows results, then "Next: Finish by hand →"; scheduled posts open step 3 at once. Cards for Substack, Reddit and Instagram; Copy, Open and "Back from Reddit. Did you post it?"; Not yet, Not this time, Undo, Skip the rest; Posts' badge, Continue, and "✓ Finish by hand: done". Instagram slides download at 1080 × 1350 in the picked look.

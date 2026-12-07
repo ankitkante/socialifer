@@ -43,6 +43,7 @@ export const state = {
   view: 'write', // the header's tabs: 'write', 'calendar' or 'posts'
   step: 'write', // Write: 'write' (the post itself), then 'review' (each platform, previews and When)
   when: { mode: 'auto', day: '', time: '' }, // the Review step's When: 'auto' (next free time) or 'picked'
+  draftId: null, // the laptop's id for the draft in Write, once it's saved (drafts.js)
 };
 
 // Set by main.js; lets the other modules trigger a re-render without importing it.
@@ -55,6 +56,9 @@ export const hooks = {
   forgetSubtitles() {}, // (item) a video is being removed: stop its job and delete its SRT uploads
   scheduleChanged() {}, // the laptop's posts were loaded again (when.js)
   setView() {}, // (view) shows Write, Calendar or Posts
+  startNextPost() {}, // clears Write for the next post (panel.js)
+  postsNote() {}, // (message) shown at the top of Posts (schedule.js)
+  openDraft() {}, // (id) opens a draft in Write (drafts.js)
 };
 
 export const activeTargets = () => state.platforms.filter((p) => p.configured && state.selected.has(p.id));
