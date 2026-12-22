@@ -95,7 +95,7 @@ Every flow has been checked offline (request order and payload shapes against st
 - **Auth:** a Bearer token with `w_member_social` (or `w_organization_social`). The author is `urn:li:person:<sub>` or `urn:li:organization:<id>`. Every call sends the `LinkedIn-Version` (default `202611`) and `X-Restli-Protocol-Version: 2.0.0` headers.
 - **Text:** `commentary` uses LinkedIn's "little text" format, where reserved characters (`\ | { } @ [ ] ( ) < > # * _ ~`) must be backslash-escaped or the post is silently truncated. Hashtags made only of letters and numbers become `{hashtag|\#|tag}`.
 - **Images:** `POST /rest/images?action=initializeUpload`, then a `PUT` of the bytes to `uploadUrl` with the Bearer token. One image is posted as `content.media.id`, and 2 to 20 as `content.multiImage.images`. Only JPEG, PNG and GIF are accepted, under 36,152,320 pixels (the pixel count isn't checked).
-- **Video:** `POST /rest/videos?action=initializeUpload` (`fileSizeBytes`), then a `PUT` of each byte range from `uploadInstructions` (no auth header) while collecting the `ETag`s. Then `POST /rest/videos?action=finalizeUpload` with `uploadedPartIds`, and polling `GET /rest/videos/{urn}` until `AVAILABLE`.
+- **Video:** `POST /rest/videos?action=initializeUpload` (`fileSizeBytes`), then a `PUT` of each byte range from `uploadInstructions` (no auth header) while collecting the `ETag`s. Then `POST /rest/videos?action=finalizeUpload` with `uploadedPartIds`, and polling `GET /rest/videos/{urn}` until `AVAILABLE`. Progress shows each part, then processing, then publishing.
 - **Post:** `POST /rest/posts`. The new post's URN comes back in the `x-restli-id` header.
 
 ## Facebook

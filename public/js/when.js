@@ -4,7 +4,8 @@ import { $, el } from './dom.js';
 import { nextFreeTime, slotProblems, outsideHours, dayStrip, formatTime, formatDay, SCHEDULE } from '/rules.js';
 import { state, hooks } from './state.js';
 
-// The laptop's posts, refreshed when the Review step, the Calendar or Posts open, and every minute while they show.
+// The laptop's posts, refreshed when the Review step, the Calendar or Posts open, and while they show: every 10 seconds
+// while a post is going out, else every minute (main.js).
 export const schedule = { posts: [], drafts: [], loaded: false, error: '' };
 
 export async function loadSchedule() {
