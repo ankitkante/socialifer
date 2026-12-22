@@ -21,6 +21,8 @@ Built 2026-11-18 on `feature/scheduling`, from the "Scheduling mockup" artifact,
 - **App posts not yet on the laptop:** Calendar and the day strip also show the phone's posts that haven't been handed over (`withPhonePosts` in `src/Calendar.js`). A picked time is shown as is; for Next free time it's the phone's guess, since the laptop decides when the post arrives. Tapping one opens it in Write.
 - **Finish by hand** (step 3) opens right after scheduling: work done by hand can't wait for a reminder, so it happens now.
 - **Posting now from the web page** keeps the live progress panel (`POST /api/post`), and the post is saved as history afterwards.
+- **Post now on a waiting post** (Calendar or Posts) opens step 2, Review, with the same progress rows, then "Next: Finish by hand →" (decided 2026-12-23; design: the "Post now progress mockup" artifact, https://claude.ai/artifact/VGUChZG5mXhFEyCuKPZFY3). Web: `renderProgress` in `byhand.js`; a post being posted opens there too. App: its own posts open `FinishScreen` with `waitFirst`; a web page's post stays in its sheet. The laptop's summary includes each platform's result as soon as it's in (`liveResults` in `queue.js`).
+- **Refresh while posting:** the web page asks the laptop every 10 seconds while a post is going out, else every minute; the app checks every 5 seconds.
 
 ## How posts are saved
 

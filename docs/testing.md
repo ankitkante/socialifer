@@ -8,6 +8,11 @@ What has been tried live, and what's still to try. Offline checks (`npm test`) a
 
 ## To test
 
+### Post now shows progress (built 2026-12-23)
+
+- **Web page:** Post now in the Calendar or Posts opens Review with a row and bar per platform, updated every 10 seconds; a finished platform shows ✓ and its link while others still post; then "Next: Finish by hand →" (or "Continue without…"). Clicking a post being posted opens the same. "✓ Review" from step 3 shows it with "Back to Finish by hand →".
+- **App:** Post now on the phone's own post opens Review with bars and "n of m done", then the cards. A web page's post stays in its sheet.
+
 ### Finish by hand as step 3 (built 2026-12-07)
 
 - **Scheduled video (web):** when a scheduled web-page video post goes out, its cards show the saved copy's path.
