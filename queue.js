@@ -140,6 +140,9 @@ export function createQueue({ dir, publish, now = () => Date.now(), postingHours
   const posts = new Map();
   // What each platform of the post being posted is doing right now: { [postId]: { [platformId]: { step, progress } } }.
   const live = new Map();
+  // Results of the platforms already done in the post being posted, so its progress shows "1 of 3 done" and their
+  // links before the slowest one finishes: { [postId]: [result] }.
+  const liveResults = new Map();
   let running = false;
   // The post being posted (or uploaded to YouTube ahead of its time), which can't be changed meanwhile.
   let current = null;
@@ -181,7 +184,9 @@ export function createQueue({ dir, publish, now = () => Date.now(), postingHours
   // Everything the page and the phone show about a post. received is internal.
   function summary(post) {
     const { received: _, ...rest } = post;
-    return { ...rest, missing: missing(post), steps: live.get(post.id) ?? null, results: post.results ?? null };
+    const done = liveResults.get(post.id);
+    const results = done?.length ? [...(post.results ?? []).filter((r) => !done.some((d) => d.id === r.id)), ...done] : post.results;
+    return { ...rest, missing: missing(post), steps: live.get(post.id) ?? null, results: results ?? null };
   }
 
   function find(id) {
@@ -704,6 +709,8 @@ export function createQueue({ dir, publish, now = () => Date.now(), postingHours
     await save(post);
     const steps = {};
     live.set(post.id, steps);
+    const done = [];
+    liveResults.set(post.id, done);
     const imported = [];
     let results;
     let kept = [];
@@ -733,6 +740,7 @@ export function createQueue({ dir, publish, now = () => Date.now(), postingHours
       const keepVideos = post.source === 'web' && Boolean(post.finish) && (!youtubeOnly || post.platforms.length === 1);
       results = await publish(post.text, ids, media, options, subtitles, (event) => {
         if (event.type === 'status') steps[event.id] = { step: event.step, progress: event.progress ?? null };
+        if (event.type === 'result') { const { type: _, ...result } = event; done.push(result); }
         if (event.type === 'substack') kept = event.files;
       }, { from: label(post).toLowerCase(), keepVideos });
     } catch (err) {
@@ -740,6 +748,7 @@ export function createQueue({ dir, publish, now = () => Date.now(), postingHours
       results = ids.map((id) => resultFor(id, "The laptop couldn't prepare this post's files. The details are in the terminal."));
     } finally {
       live.delete(post.id);
+      liveResults.delete(post.id);
       // Posting is over, so the copies (and any compressed versions) can go; the post keeps its own files.
       for (const id of imported) await deleteMedia(id).catch(() => {});
     }
