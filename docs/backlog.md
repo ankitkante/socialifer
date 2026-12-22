@@ -52,8 +52,6 @@ The whole feature will be re-reviewed separately; these items wait for that.
 
 ## 7. Housekeeping
 
-- **LinkedIn video progress** (S · live test, 2026-12-23): a LinkedIn video shows only "Posting…" from start to end (upload, processing, publishing), so a 424 MB video looked stuck. Wanted: `step()` calls in `platforms/linkedin.js`'s `uploadVideo`, as X and YouTube have: "Uploading <file> (part n of m)" with progress, then "Waiting for LinkedIn to process the video".
-
 - **One-click start** (S · idea, 2026-11-28): start the server with one click (a desktop shortcut, say), instead of opening VS Code and running a command in its terminal. Since 2026-11-28 `npm run start-all` runs the tunnel and the server together, so it's down to one command. Discuss the options first.
 
 - **Uploads left behind by a page reload** (W · live test): reloading or closing the page with files attached leaves them in `uploads/` until the 24-hour cleanup (about 430 MB after a day of testing). The page also forgets a running subtitle job. Both are the deferred "post survives a reload" idea.

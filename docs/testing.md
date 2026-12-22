@@ -8,6 +8,10 @@ What has been tried live, and what's still to try. Offline checks (`npm test`) a
 
 ## To test
 
+### LinkedIn video progress (built 2026-12-23)
+
+- **Video to LinkedIn:** shows "Uploading <file> (part n of m)" with a bar, then "Waiting for LinkedIn to process <file>", then "Publishing the post", instead of "Posting…" throughout.
+
 ### Post now shows progress (built 2026-12-23)
 
 - **Web page:** Post now in the Calendar or Posts opens Review with a row and bar per platform, updated every 10 seconds; a finished platform shows ✓ and its link while others still post; then "Next: Finish by hand →" (or "Continue without…"). Clicking a post being posted opens the same. "✓ Review" from step 3 shows it with "Back to Finish by hand →".
