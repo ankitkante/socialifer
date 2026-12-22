@@ -35,14 +35,9 @@ export function edited() {
 export function renderPanel(readiness, { blocked, reason, reasonIsError, note = '', generating = false }) {
   const title = $('panel-title');
   const rows = state.lastRows;
-  const finished = rows.filter((r) => r.state !== 'working').length;
   const failed = rows.filter((r) => r.state === 'fail' || r.state === 'unknown').length;
-  if (state.phase === 'posting') {
-    Object.assign(title, { textContent: `Posting… ${finished} of ${rows.length} done`, className: 'panel-title' });
-  } else if (state.phase === 'done') {
-    Object.assign(title, failed
-      ? { textContent: `${failed} of ${rows.length} didn't post`, className: 'panel-title err' }
-      : { textContent: `Posted to ${rows.length} platform${rows.length > 1 ? 's' : ''}`, className: 'panel-title ok' });
+  if (state.phase === 'posting' || state.phase === 'done') {
+    Object.assign(title, resultsTitle(rows, state.phase === 'posting'));
   } else {
     Object.assign(title, {
       textContent: !readiness.length ? 'Choose where to post' : generating ? 'Making subtitles' : blocked ? 'Not ready yet' : 'Ready to post',
@@ -114,7 +109,13 @@ $('continue-without').addEventListener('click', () => {
 const ICONS = { working: '…', ok: '✓', fail: '✕', unknown: '?' };
 
 function renderResults() {
-  $('results').replaceChildren(...state.lastRows.map((r) => {
+  $('results').replaceChildren(...resultRows(state.lastRows));
+}
+
+// rows: [{ id, name, state, step?, progress?, url?, error?, warnings? }]. Also step 2 for a post from the
+// Calendar or Posts (byhand.js), so both look the same.
+export function resultRows(rows) {
+  return rows.map((r) => {
     let detail;
     if (r.state === 'ok') {
       const copy = el('button', { type: 'button', className: 'copy', textContent: 'Copy link' });
@@ -145,7 +146,17 @@ function renderResults() {
         ...(r.warnings ?? []).map((w) => el('div', { className: 'warning', textContent: `⚠ ${w}` })),
       ),
     );
-  }));
+  });
+}
+
+// The panel's title for these rows: how far posting is, or how it went.
+export function resultsTitle(rows, posting) {
+  const finished = rows.filter((r) => r.state !== 'working').length;
+  const failed = rows.filter((r) => r.state === 'fail' || r.state === 'unknown').length;
+  if (posting) return { textContent: `Posting… ${finished} of ${rows.length} done`, className: 'panel-title' };
+  return failed
+    ? { textContent: `${failed} of ${rows.length} didn't post`, className: 'panel-title err' }
+    : { textContent: `Posted to ${rows.length} platform${rows.length > 1 ? 's' : ''}`, className: 'panel-title ok' };
 }
 
 // What /api/post and /api/schedule receive: the post, its files as upload ids, and each platform's settings.

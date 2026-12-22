@@ -24,6 +24,9 @@ export async function loadSchedule() {
 
 export const timeOf = (p) => p.postedAt ?? p.at;
 
+// Being posted, or due and about to be (the laptop posts one at a time).
+export const goingOut = (p) => p.state === 'posting' || (p.state === 'waiting' && p.at <= Date.now());
+
 // Posts holding a time, for the slot rules (not cancelled ones); leave out the post being moved.
 export const takenSlots = (except) => schedule.posts
   .filter((p) => p.id !== except && p.state !== 'cancelled' && Number.isFinite(timeOf(p)))

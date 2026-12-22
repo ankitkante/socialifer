@@ -11,7 +11,7 @@ import {
 import { setStatus, setPhase, edited, renderPanel, post, schedulePost, startNextPost } from './panel.js';
 import { watchDraft, renderDraftActions, openDraft } from './drafts.js';
 import { initTheme, startStatus } from './status.js';
-import { loadSchedule, renderWhen, whenChoice } from './when.js';
+import { schedule, loadSchedule, goingOut, renderWhen, whenChoice } from './when.js';
 import { renderCalendar, renderPosts } from './schedule.js';
 import { renderFinish } from './byhand.js';
 
@@ -400,10 +400,13 @@ function setView(view) {
   if (location.hash !== hash) history.replaceState(null, '', hash || location.pathname);
 }
 
-// While the schedule shows, keep it current (a post going out, the phone adding one).
-setInterval(() => {
-  if (document.visibilityState === 'visible' && (state.view !== 'write' || state.step === 'review') && !state.posting) loadSchedule();
-}, 60_000);
+// While the schedule shows, keep it current (a post going out, the phone adding one): every 10 seconds while a post
+// is going out, so its progress moves (decided 2026-12-23), else every minute.
+async function keepScheduleCurrent() {
+  if (document.visibilityState === 'visible' && (state.view !== 'write' || state.step !== 'write') && !state.posting) await loadSchedule();
+  setTimeout(keepScheduleCurrent, schedule.posts.some(goingOut) ? 10_000 : 60_000);
+}
+setTimeout(keepScheduleCurrent, 60_000);
 
 function doPost() {
   if (state.step === 'finish') return;

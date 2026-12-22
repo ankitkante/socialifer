@@ -58,6 +58,13 @@ const snippet = (p, n) => {
 };
 const kindLabel = { text: 'Text', image: 'Image', video: 'Video' };
 
+// A post being posted opens its progress (step 2, Review); any other opens in the side panel. One that's due but
+// still waiting its turn opens in the panel too, so it can still be cancelled.
+function open(p) {
+  if (p.state === 'posting') return openFinish(p.id, { watch: true });
+  openId = p.id; note = ''; render();
+}
+
 // Each platform's logo; with several X accounts, the account's picture beside X's, so posts can be told apart.
 function logos(p) {
   return el('span', { className: 'logos' }, ...p.platforms.map((id) => {
@@ -99,6 +106,8 @@ function act(p, action, label, { confirm: ask, primary = false } = {}) {
     button.disabled = true;
     try {
       await change(p, action);
+      // Its progress shows as after Post in Write: step 2, Review, then Finish by hand.
+      if (action === 'now') { openId = null; openFinish(p.id, { watch: true }); }
     } catch (err) {
       note = err.message;
       render();
@@ -198,8 +207,9 @@ function openEdit(p) {
 
 // ---- The side panel: one post in full ----
 
-// readOnly: step 3's look back at Review (byhand.js): the post and its results, without the panel's actions.
-export function detail(p, { readOnly = false } = {}) {
+// readOnly: step 2 or 3's look at Review (byhand.js): the post and its results, without the panel's actions.
+// platforms: false leaves out each platform's line, for when the progress panel shows them.
+export function detail(p, { readOnly = false, platforms = true } = {}) {
   const status = statusOf(p);
   const when = p.state === 'waiting' ? `${p.at <= Date.now() ? 'Now' : whenLabel(p.at)}` : whenLabel(timeOf(p));
   const how = p.when === 'picked' ? 'Time you picked' : p.when === 'now' ? 'Immediately' : 'Next free time';
@@ -215,7 +225,7 @@ export function detail(p, { readOnly = false } = {}) {
   if (p.files.length) parts.push(el('p', { className: 'hint', textContent: `${p.filesRemoved ? 'Posted with' : 'Files'}: ${p.files.map((f) => f.name).join(', ')}` }));
 
   const results = new Map((p.results ?? []).map((r) => [r.id, r]));
-  parts.push(el('ul', { className: 'detail-platforms' }, ...p.platforms.map((id) => {
+  if (platforms) parts.push(el('ul', { className: 'detail-platforms' }, ...p.platforms.map((id) => {
     const r = results.get(id);
     const live = p.steps?.[id];
     const label = id === 'youtube' && youtubeAhead(p) ? `On YouTube, public ${whenLabel(p.at)}` : 'View post';
@@ -294,7 +304,7 @@ function event(p, top, place) {
   el('b', { textContent: `${mark}${formatTime(at(p))} ${kindLabel[p.kind]}` }),
   ...(media ? [el('span', { textContent: names })] : [el('span', { textContent: ` · ${names}` })]));
   Object.assign(button.style, { top: `${top}px`, left: `calc(${place.col * width}% + 4px)`, width: `calc(${width}% - 6px)` });
-  button.addEventListener('click', () => { openId = p.id; note = ''; render(); });
+  button.addEventListener('click', () => open(p));
   return button;
 }
 
@@ -387,7 +397,7 @@ function row(p) {
       ...(p.state !== 'cancelled' && finishLabel(p) ? [el('span', { className: 'finish-badge', textContent: finishLabel(p) })] : [])));
   button.addEventListener('click', () => {
     if (p.state === 'draft') return hooks.openDraft(p.id);
-    openId = p.id; note = ''; render();
+    open(p);
   });
   return button;
 }

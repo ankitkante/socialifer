@@ -708,6 +708,10 @@ body:not([data-step="finish"]) #finish-step { display: none; }
 .finish-summary .ok { color: var(--ok); }
 .finish-summary .err { color: var(--err); }
 .finish-review { display: flex; flex-direction: column; gap: 10px; }
+/* Step 2 for a post going out from the Calendar or Posts: the post, then its progress (the Post panel's rows). */
+.watch { display: flex; flex-wrap: wrap; gap: 20px; align-items: flex-start; }
+.watch .finish-review { flex: 999 1 560px; min-width: 0; }
+.watch-panel { flex: 1 1 340px; min-width: 0; display: flex; flex-direction: column; gap: 12px; }
 /* Looking back: "✓ Review" is a link in step 3, and current while Review shows. */
 body[data-lookback="finish"] .steps .two { cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
 body[data-lookback="review"] .steps .two { color: var(--text); font-weight: 600; }

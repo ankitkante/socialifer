@@ -7,16 +7,19 @@ import { finishCards } from '/finish.js';
 import { FIELDS, renderField } from './fields.js';
 import { textCarousel } from './previews.js';
 import { state, hooks } from './state.js';
-import { schedule, loadSchedule, whenLabel } from './when.js';
+import { platformLabel } from '/rules.js';
+import { schedule, loadSchedule, goingOut, whenLabel } from './when.js';
 import { detail } from './schedule.js';
+import { resultRows, resultsTitle } from './panel.js';
 
 // The post shown (its laptop id), the card whose platform was just opened (asked about when the page is back in
-// view), the card opened by hand (else the first not done), whether Review is shown instead (looking back, read
-// only), and the last error from the server.
-const finish = { id: null, opened: null, asking: null, openId: null, review: false, error: '' };
+// view), the card opened by hand (else the first not done), whether Review is shown instead (read only), whether
+// the cards have been reached (watch: Review comes first, while the post goes out), and the last error from the server.
+const finish = { id: null, opened: null, asking: null, openId: null, review: false, reached: true, error: '' };
 
-export function openFinish(id) {
-  Object.assign(finish, { id, opened: null, asking: null, openId: null, review: false, error: '' });
+// watch: Post now from the Calendar or Posts, or a post going out opened there: its progress first, in Review.
+export function openFinish(id, { watch = false } = {}) {
+  Object.assign(finish, { id, opened: null, asking: null, openId: null, review: watch, reached: !watch, error: '' });
   hooks.setView('write');
   hooks.setStep('finish');
   // Loaded again so a post saved a moment ago is there.
@@ -194,13 +197,55 @@ function summaryLine(post) {
 
 function showReview(on) {
   finish.review = on;
+  if (!on) finish.reached = true;
   finish.asking = null;
   renderFinish();
   window.scrollTo({ top: 0 });
 }
 
-// Looking back at step 2: the post as it went out, with its results or time. Nothing can be changed here.
+// Each platform's row, as the Post panel shows them while posting from Write (panel.js).
+function progressRows(post) {
+  const results = new Map((post.results ?? []).map((r) => [r.id, r]));
+  return post.platforms.map((id) => {
+    const platform = state.platforms.find((p) => p.id === id);
+    const name = platform ? platformLabel(platform, post.options?.[id]) : id;
+    const r = results.get(id);
+    if (r) return { ...r, name, state: r.ok ? 'ok' : 'fail' };
+    const live = post.steps?.[id];
+    // Due, but the laptop is still posting another one.
+    return { id, name, state: 'working', step: live?.step ?? (post.state === 'waiting' ? 'Waiting to start' : ''), progress: live?.progress ?? undefined };
+  });
+}
+
+// Step 2 for a post that is going out or has gone: the post on the left, each platform's progress or result on the
+// right (as after Post in Write). Nothing can be changed here; the page asks the laptop every 10 seconds meanwhile.
+function renderProgress(root, post) {
+  const going = goingOut(post);
+  const rows = progressRows(post);
+  const failed = rows.filter((r) => r.state === 'fail').map((r) => r.name);
+  let action = null;
+  if (finish.reached || !going) {
+    const label = finish.reached ? 'Back to Finish by hand →'
+      : failed.length ? `Continue without ${failed.length > 1 ? `${failed.slice(0, -1).join(', ')} and ${failed.at(-1)}` : failed[0]} →`
+      : 'Next: Finish by hand →';
+    action = el('button', { type: 'button', className: 'primary', textContent: label });
+    action.addEventListener('click', () => showReview(false));
+  }
+  root.replaceChildren(el('div', { className: 'watch' },
+    el('section', { className: 'card finish-review' }, ...detail(post, { readOnly: true, platforms: false }),
+      el('p', { className: 'hint', textContent: going ? "The post can't be changed while it goes out." : "As it went out. It can't be changed now." })),
+    el('section', { className: 'card watch-panel' },
+      el('h2', resultsTitle(rows, going)),
+      el('ul', { className: 'results' }, ...resultRows(rows)),
+      ...(action ? [action] : []),
+      ...(!going && !finish.reached && finishCards(post).some((c) => !c.mark)
+        ? [el('p', { className: 'hint', textContent: `Left to do by hand: ${finishCards(post).filter((c) => !c.mark).map((c) => c.name).join(', ')}.` })] : []),
+      ...(going ? [el('p', { className: 'hint', textContent: 'You can leave this page: the post keeps going on the laptop, and the Calendar and Posts show it. Next, Finish by hand opens once posting is over.' })] : []))));
+}
+
+// Looking back at step 2: the post with its results or time. Nothing can be changed here.
 function renderReview(root, post) {
+  if (goingOut(post) || post.state === 'done' || post.state === 'unknown') return renderProgress(root, post);
   const back = el('button', { type: 'button', className: 'primary small', textContent: 'Back to Finish by hand →' });
   back.addEventListener('click', () => showReview(false));
   root.replaceChildren(
