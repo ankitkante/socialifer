@@ -1,5 +1,6 @@
 import { request, poll, env, hasEnv, UPLOAD_TIMEOUT, ApiError } from './http.js';
 import { isVideo } from '../public/rules.js';
+import { step } from '../log.js';
 
 const ENV = ['LINKEDIN_ACCESS_TOKEN', 'LINKEDIN_AUTHOR_URN'];
 const API = 'https://api.linkedin.com/rest';
@@ -40,6 +41,7 @@ async function uploadImage(m) {
 }
 
 async function uploadVideo(m) {
+  step(`Starting the upload of ${m.name}`);
   const { data } = await request(`${API}/videos?action=initializeUpload`, {
     method: 'POST',
     headers: headers(),
@@ -52,7 +54,10 @@ async function uploadVideo(m) {
   // LinkedIn splits large videos into byte ranges; each part's ETag confirms it arrived.
   const blob = await m.blob();
   const partIds = [];
-  for (const part of uploadInstructions) {
+  const parts = uploadInstructions.length;
+  for (const [index, part] of uploadInstructions.entries()) {
+    // Logged every tenth part and the last only, as for X; the page gets every one.
+    step(`Uploading ${m.name} (part ${index + 1} of ${parts})`, { quiet: index % 10 !== 0 && index !== parts - 1, progress: index / parts });
     const { headers: res } = await request(part.uploadUrl, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/octet-stream' },
@@ -63,6 +68,7 @@ async function uploadVideo(m) {
     partIds.push(res.get('etag'));
   }
 
+  step(`Waiting for LinkedIn to process ${m.name}`);
   await request(`${API}/videos?action=finalizeUpload`, {
     method: 'POST',
     headers: headers(),
@@ -101,6 +107,7 @@ export default {
   isConfigured: () => hasEnv(...ENV),
   async post(text, media) {
     const content = await buildContent(media);
+    step('Publishing the post');
     const { headers: res } = await request(`${API}/posts`, {
       method: 'POST',
       headers: headers(),
