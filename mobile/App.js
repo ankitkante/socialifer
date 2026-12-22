@@ -145,6 +145,17 @@ function Main() {
   // Cancel or Delete from the post's own screen or the list, for a phone post the laptop has (by its sendId).
   const actOnOwn = useCallback((post, action) => act({ id: post.sendId }, action), [act]);
 
+  // Post now on one of this phone's posts: its progress, then Finish by hand, as after Post (Finish.js). Its "when"
+  // becomes now, as on the laptop, so Review shows the progress. A web page's post stays in its sheet (false).
+  const watch = useCallback((laptopPost) => {
+    const own = listPosts().find((p) => p.sendId === laptopPost.id);
+    if (!own) return false;
+    savePost({ ...own, when: { mode: 'now', at: null } });
+    refresh();
+    setScreen({ name: 'finish', id: own.id, waitFirst: true });
+    return true;
+  }, [refresh]);
+
   const newPost = () => setScreen({
     name: 'compose',
     // The platforms last chosen, minus any no longer set up on the laptop.
@@ -226,7 +237,7 @@ function Main() {
   if (screen.name === 'calendar') {
     return (
       <View style={styles.fill}>
-        <Calendar schedule={allPosts} platforms={platforms} connected={connected} act={act}
+        <Calendar schedule={allPosts} platforms={platforms} connected={connected} act={act} onWatch={watch}
           onOpenPhone={(id) => { const post = readPost(id); if (post) setScreen({ name: 'compose', post }); }} />
         {tabs}
       </View>
@@ -241,6 +252,7 @@ function Main() {
         connection={connection}
         schedule={allPosts}
         act={act}
+        onWatch={watch}
         onAct={actOnOwn}
         onOpen={(post) => setScreen({ name: 'compose', post })}
         onNew={newPost}

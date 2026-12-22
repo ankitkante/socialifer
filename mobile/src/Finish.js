@@ -4,6 +4,7 @@
 // straight away, as for a scheduled post. Design: the "Instagram by hand mockup" artifact (docs/backlog.md).
 import { useEffect, useRef, useState } from 'react';
 import { AppState, BackHandler, Linking, Pressable, ScrollView, Share, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { ProgressBar } from 'react-native-paper';
 import * as Clipboard from 'expo-clipboard';
 import * as Sharing from 'expo-sharing';
 import { File, Paths } from 'expo-file-system';
@@ -330,21 +331,38 @@ function PostSummary({ post }) {
   );
 }
 
-// What the laptop is doing with each platform, while the post is out.
+// What the laptop is doing with each platform while the post is out, with a bar each, and those already done.
 function Posting({ post, live, connected }) {
   const steps = live?.steps ?? {};
+  const done = new Map((live?.results ?? []).map((r) => [r.id, r]));
   const where = { ready: 'Waiting to go to the laptop', sending: 'Sending to the laptop', handed: 'On the laptop, posting soon' }[post.state] ?? '';
   return (
     <View style={{ gap: 10 }}>
-      <Text style={styles.title}>Posting…</Text>
-      {post.platforms.map((id) => (
-        <View key={id} style={styles.platformRow}>
-          <Text style={styles.note}>…</Text><Logo id={id} size={18} />
-          <Text style={[styles.line, { flex: 1 }]}>{nameOf(id)}</Text>
-          <Text style={styles.note}>{steps[id]?.step ?? where}{typeof steps[id]?.progress === 'number' ? ` · ${Math.round(steps[id].progress * 100)}%` : ''}</Text>
-        </View>
-      ))}
-      <Text style={styles.note}>{connected ? 'Nothing to press: the results show here when they are in.' : "The laptop isn't connected. The results come once it's back on the same Wi-Fi."}</Text>
+      <Text style={styles.title}>Posting… {done.size} of {post.platforms.length} done</Text>
+      {post.platforms.map((id) => {
+        const r = done.get(id);
+        if (r) {
+          return (
+            <View key={id} style={styles.platformRow}>
+              <Text style={r.ok ? styles.ok : styles.problem}>{r.ok ? '✓' : '✕'}</Text><Logo id={id} size={18} />
+              <Text style={[styles.line, { flex: 1 }]}>{nameOf(id)}</Text>
+              {r.ok && r.url ? <Text style={styles.link} onPress={() => Linking.openURL(r.url)}>View</Text> : null}
+            </View>
+          );
+        }
+        const progress = steps[id]?.progress;
+        return (
+          <View key={id} style={{ gap: 4 }}>
+            <View style={styles.platformRow}>
+              <Text style={styles.note}>…</Text><Logo id={id} size={18} />
+              <Text style={[styles.line, { flex: 1 }]}>{nameOf(id)}</Text>
+              <Text style={styles.note}>{steps[id]?.step ?? where}{typeof progress === 'number' ? ` · ${Math.round(progress * 100)}%` : ''}</Text>
+            </View>
+            {steps[id] ? <ProgressBar progress={typeof progress === 'number' ? progress : undefined} indeterminate={typeof progress !== 'number'} color={colors.accent} style={styles.bar} /> : null}
+          </View>
+        );
+      })}
+      <Text style={styles.note}>{connected ? 'Nothing to press: the results show here when they are in. You can leave; it keeps going on the laptop.' : "The laptop isn't connected. The results come once it's back on the same Wi-Fi."}</Text>
     </View>
   );
 }
@@ -444,6 +462,7 @@ export function FinishScreen({ post, live, connected, paired, waitFirst, drawSli
 
 const styles = StyleSheet.create({
   title: { fontWeight: '700', fontSize: 18, color: colors.text },
+  bar: { height: 5, borderRadius: 3, backgroundColor: colors.accentSoft },
   heading: { flex: 1, fontWeight: '700', fontSize: 16, color: colors.text },
   head: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' },
   note: { color: colors.muted },

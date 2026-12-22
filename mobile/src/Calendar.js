@@ -79,7 +79,8 @@ export function PostCard({ p, platforms, withDay, onPress }) {
 }
 
 // One post in full, with what can still be done to it. act(action, body) calls the laptop and reloads the schedule.
-export function PostSheet({ p, posts, platforms, connected, act, onClose }) {
+// onWatch(p): after Post now, opens the post's progress if it's this phone's own (true); a web page post stays here.
+export function PostSheet({ p, posts, platforms, connected, act, onWatch, onClose }) {
   const [mode, setMode] = useState(null); // null, 'move' or 'edit'
   const [at, setAt] = useState(p.at);
   const [text, setText] = useState(p.text);
@@ -96,6 +97,7 @@ export function PostSheet({ p, posts, platforms, connected, act, onClose }) {
     setBusy(true);
     try {
       const data = await act(p, action, body);
+      if (action === 'now' && onWatch?.(p)) return onClose();
       setMessage(data?.note ?? '');
       setMode(null);
       if ((action === 'cancel' || action === 'delete') && !data?.post) onClose();
@@ -256,7 +258,7 @@ function Key({ onClose }) {
 }
 
 // onOpenPhone(id): a phone post not yet on the laptop opens in Write, like on the Posts tab.
-export default function Calendar({ schedule, platforms, connected, act, onOpenPhone }) {
+export default function Calendar({ schedule, platforms, connected, act, onWatch, onOpenPhone }) {
   const [day, setDay] = useState(() => new Date().setHours(0, 0, 0, 0));
   const [openId, setOpenId] = useState(null);
   const [key, setKey] = useState(false);
@@ -342,7 +344,7 @@ export default function Calendar({ schedule, platforms, connected, act, onOpenPh
         </View>
       </ScrollView>
       {key ? <Key onClose={() => setKey(false)} /> : null}
-      {open ? <PostSheet p={open} posts={posts} platforms={platforms} connected={connected} act={act} onClose={() => setOpenId(null)} /> : null}
+      {open ? <PostSheet p={open} posts={posts} platforms={platforms} connected={connected} act={act} onWatch={onWatch} onClose={() => setOpenId(null)} /> : null}
     </Screen>
   );
 }

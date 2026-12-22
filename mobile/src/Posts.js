@@ -107,7 +107,7 @@ function FilterMenu({ title, list, current, onPick, count }) {
 }
 
 // onAct(post, 'delete'): deletes a post the laptop has, everywhere.
-export default function Posts({ posts, live, platforms, connection, schedule, act, onAct, onOpen, onNew, onPair, onPairNow, onChange }) {
+export default function Posts({ posts, live, platforms, connection, schedule, act, onWatch, onAct, onOpen, onNew, onPair, onPairNow, onChange }) {
   const tunnel = connection.state === 'connected' ? tunnelProblem(connection.status, platforms) : null;
   const [openId, setOpenId] = useState(null);
   const [selected, setSelected] = useState(null); // null, or the ids picked for deleting
@@ -279,7 +279,7 @@ export default function Posts({ posts, live, platforms, connection, schedule, ac
         }}
       />
       {selecting ? null : <FAB icon="plus" label={posts.length ? undefined : 'New post'} accessibilityLabel="New post" onPress={onNew} style={styles.fab} color="#fff" />}
-      {open ? <PostSheet p={open} posts={schedule.posts} platforms={platforms} connected={connection.state === 'connected'} act={act} onClose={() => setOpenId(null)} /> : null}
+      {open ? <PostSheet p={open} posts={schedule.posts} platforms={platforms} connected={connection.state === 'connected'} act={act} onWatch={onWatch} onClose={() => setOpenId(null)} /> : null}
     </Screen>
   );
 }

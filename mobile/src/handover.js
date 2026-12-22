@@ -141,7 +141,8 @@ async function collect(pairing, onChange) {
         savePost({ ...post, at: s.at ?? null, moved: s.moved ?? null, text: s.text ?? post.text, when: s.when === 'picked' ? { mode: 'picked', at: s.at } : post.when });
         onChange();
       }
-      live[post.id] = { state: s.state, steps: s.steps };
+      // results: the platforms already done, while the others are still posting.
+      live[post.id] = { state: s.state, steps: s.steps, results: s.results ?? [] };
     }
   }
   return live;
